@@ -4,9 +4,6 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Wincy · 我的日记本",
   description: "別讓我飛，將我溫柔豢養 · 北京 · 冬 · 我的日记本",
-  icons: {
-    icon: "/avatar.png",
-  },
 };
 
 export default function RootLayout({

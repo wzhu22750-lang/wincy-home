@@ -14,7 +14,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "尚未配置 Supabase" }, { status: 500 });
   }
 
-  const body = (await req.json()) as { dateLabel?: string; content?: string };
+  const body = (await req.json()) as {
+    dateLabel?: string;
+    content?: string;
+    tag?: string;
+  };
   const content = (body.content || "").trim();
   if (!content) {
     return NextResponse.json({ error: "内容不能为空" }, { status: 400 });
@@ -25,9 +29,52 @@ export async function POST(req: NextRequest) {
     date_label: (body.dateLabel || "").trim() || formatDateLabel(nowIso),
     content,
     source: "manual",
+    status: "published",
+    tag: (body.tag || "").trim() || null,
     published_at: nowIso,
   });
 
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
+export async function PATCH(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "未登录" }, { status: 401 });
+  }
+
+  const supabase = getAdminSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: "尚未配置 Supabase" }, { status: 500 });
+  }
+
+  const body = (await req.json()) as {
+    id?: string;
+    content?: string;
+    dateLabel?: string;
+    tag?: string | null;
+    status?: "draft" | "published";
+  };
+
+  if (!body.id) {
+    return NextResponse.json({ error: "缺少 id" }, { status: 400 });
+  }
+
+  const patch: Record<string, unknown> = {};
+  if (typeof body.content === "string") patch.content = body.content.trim();
+  if (typeof body.dateLabel === "string") patch.date_label = body.dateLabel.trim();
+  if (body.tag !== undefined) patch.tag = body.tag ? body.tag.trim() : null;
+  if (body.status === "draft" || body.status === "published") {
+    patch.status = body.status;
+    if (body.status === "published") {
+      patch.published_at = new Date().toISOString();
+    }
+  }
+
+  const { error } = await supabase.from("fragments").update(patch).eq("id", body.id);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

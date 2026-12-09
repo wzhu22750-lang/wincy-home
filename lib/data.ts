@@ -33,20 +33,29 @@ export async function getFragments(): Promise<FragmentItem[]> {
 
   const { data, error } = await supabase
     .from("fragments")
-    .select("id, date_label, content, source, source_url, published_at")
+    .select("*")
     .order("published_at", { ascending: false })
     .order("created_at", { ascending: false });
 
   if (error || !data) return DEFAULT_FRAGMENTS;
 
-  return data.map((row) => ({
-    id: row.id as string,
-    dateLabel: row.date_label as string,
-    content: row.content as string,
-    source: row.source === "x_highlight" ? "x_highlight" : "manual",
-    sourceUrl: (row.source_url as string | null) ?? null,
-    publishedAt: row.published_at as string,
-  }));
+  return data
+    .filter((row) => !row.status || row.status === "published")
+    .map((row) => ({
+      id: row.id as string,
+      dateLabel: row.date_label as string,
+      content: row.content as string,
+      source:
+        row.source === "x_highlight"
+          ? "x_highlight"
+          : row.source === "ai_digest"
+            ? "ai_digest"
+            : "manual",
+      status: row.status === "draft" ? "draft" : "published",
+      tag: (row.tag as string | null) ?? null,
+      sourceUrl: (row.source_url as string | null) ?? null,
+      publishedAt: row.published_at as string,
+    }));
 }
 
 export async function getPublicQA(): Promise<PublicQAItem[]> {

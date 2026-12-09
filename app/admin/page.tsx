@@ -33,17 +33,22 @@ export default function AdminPage() {
   const [bio, setBio] = useState("");
   const [location, setLocation] = useState("");
   const [nowText, setNowText] = useState("");
+  const [nowSuggestion, setNowSuggestion] = useState<string[] | null>(null);
   const [profileFeedback, setProfileFeedback] = useState("");
   const [profilePending, setProfilePending] = useState(false);
 
-  // 碎碎念与同步
+  // 碎碎念、AI 整理与草稿审核
   const [fragments, setFragments] = useState<FragmentItem[]>([]);
+  const [draftEdits, setDraftEdits] = useState<Record<string, string>>({});
   const [newFragDate, setNewFragDate] = useState(() => formatDateLabel(new Date().toISOString()));
   const [newFragText, setNewFragText] = useState("");
   const [fragFeedback, setFragFeedback] = useState("");
   const [fragPending, setFragPending] = useState(false);
+
   const [syncPending, setSyncPending] = useState(false);
-  const [syncFeedback, setSyncFeedback] = useState("每日自动同步 X 亮点，也可随时手动触发。");
+  const [syncFeedback, setSyncFeedback] = useState("AI 整理后的内容会先存为草稿，经你确认后才会公开。");
+  const [showPastePanel, setShowPastePanel] = useState(false);
+  const [pasteRawText, setPasteRawText] = useState("");
 
   // 收件箱
   const [inbox, setInbox] = useState<InboxMessage[]>([]);
@@ -65,9 +70,17 @@ export default function AdminPage() {
           setBio(data.settings.bio || "");
           setLocation(data.settings.location || "");
           setNowText((data.settings.nowLines || []).join("\n"));
+          setNowSuggestion(data.settings.nowSuggestion ?? null);
         }
         if (Array.isArray(data.fragments)) {
           setFragments(data.fragments);
+          const edits: Record<string, string> = {};
+          for (const f of data.fragments) {
+            if (f.status === "draft") {
+              edits[f.id] = f.content;
+            }
+          }
+          setDraftEdits(edits);
         }
         if (Array.isArray(data.inbox)) {
           setInbox(data.inbox);
@@ -149,6 +162,43 @@ export default function AdminPage() {
     }
   }
 
+  async function handleApplyNowSuggestion() {
+    if (!nowSuggestion || nowSuggestion.length === 0) return;
+    setProfilePending(true);
+    setProfileFeedback("应用中……");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          bio,
+          location,
+          nowLines: nowSuggestion,
+          clearSuggestion: true,
+        }),
+      });
+      if (res.ok) {
+        setNowText(nowSuggestion.join("\n"));
+        setNowSuggestion(null);
+        setProfileFeedback("已采用 AI 建议并更新首页。");
+      } else {
+        setProfileFeedback("更新失败，请重试。");
+      }
+    } finally {
+      setProfilePending(false);
+    }
+  }
+
+  async function handleDismissNowSuggestion() {
+    await fetch("/api/admin/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clearSuggestion: true }),
+    });
+    setNowSuggestion(null);
+  }
+
   async function handleAddFragment(e: FormEvent) {
     e.preventDefault();
     const content = newFragText.trim();
@@ -177,8 +227,32 @@ export default function AdminPage() {
     }
   }
 
+  async function handlePublishDraft(item: FragmentItem) {
+    const edited = (draftEdits[item.id] ?? item.content).trim();
+    if (!edited) return;
+    const res = await fetch("/api/admin/fragments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, content: edited, status: "published" }),
+    });
+    if (res.ok) {
+      await loadAdminData();
+    }
+  }
+
+  async function handleUnpublishFragment(id: string) {
+    const res = await fetch("/api/admin/fragments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: "draft" }),
+    });
+    if (res.ok) {
+      await loadAdminData();
+    }
+  }
+
   async function handleDeleteFragment(id: string) {
-    if (!confirm("确定删除这条碎碎念？")) return;
+    if (!confirm("确定删除这条内容？")) return;
     const res = await fetch(`/api/admin/fragments?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
@@ -187,16 +261,32 @@ export default function AdminPage() {
     }
   }
 
-  async function handleSyncX() {
+  async function handleSyncX(rawText?: string) {
     setSyncPending(true);
-    setSyncFeedback("正在同步 X 亮点……");
+    setSyncFeedback(rawText ? "AI 正在整理你粘贴的动态……" : "正在拉取并用 AI 整理近期动态……");
     try {
-      const res = await fetch("/api/sync-x", { method: "POST" });
-      const json = (await res.json()) as { synced?: number; error?: string };
+      const res = await fetch("/api/sync-x", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(rawText ? { rawText } : {}),
+      });
+      const json = (await res.json()) as {
+        synced?: number;
+        hasNowSuggestion?: boolean;
+        message?: string;
+        error?: string;
+      };
       if (!res.ok) {
-        setSyncFeedback(json.error || "同步失败，请检查环境变量配置。");
+        setSyncFeedback(json.error || "同步整理失败，请检查环境变量配置。");
       } else {
-        setSyncFeedback(`同步完成，本次更新 ${json.synced ?? 0} 条亮点。`);
+        const extra = json.hasNowSuggestion ? "（并生成了新的「此刻」建议）" : "";
+        setSyncFeedback(
+          json.message || `整理完成，新增 ${json.synced ?? 0} 条待审核草稿${extra}。`
+        );
+        if (rawText) {
+          setPasteRawText("");
+          setShowPastePanel(false);
+        }
         await loadAdminData();
       }
     } catch {
@@ -246,6 +336,8 @@ export default function AdminPage() {
     }
   }
 
+  const draftFragments = fragments.filter((f) => f.status === "draft");
+  const publishedFragments = fragments.filter((f) => f.status !== "draft");
   const unreadCount = inbox.filter((m) => !m.answer).length;
 
   return (
@@ -297,8 +389,7 @@ export default function AdminPage() {
               <div className="admin-notice" style={{ marginBottom: 24 }}>
                 <p>
                   尚未配置 Supabase（<code>NEXT_PUBLIC_SUPABASE_URL</code> 与{" "}
-                  <code>SUPABASE_SERVICE_ROLE_KEY</code>），目前仅展示默认内容，保存前请先在
-                  Vercel 或 <code>.env.local</code> 配好环境变量。
+                  <code>SUPABASE_SERVICE_ROLE_KEY</code>），目前仅展示默认内容。
                 </p>
               </div>
             )}
@@ -310,14 +401,14 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => setActiveTab("profile")}
                 >
-                  资料与此刻
+                  资料与此刻 {nowSuggestion ? "· 新建议" : ""}
                 </button>
                 <button
                   className={`admin-tab ${activeTab === "fragments" ? "is-active" : ""}`}
                   type="button"
                   onClick={() => setActiveTab("fragments")}
                 >
-                  碎碎念
+                  碎碎念 {draftFragments.length > 0 ? `(草稿 ${draftFragments.length})` : ""}
                 </button>
                 <button
                   className={`admin-tab ${activeTab === "inbox" ? "is-active" : ""}`}
@@ -333,56 +424,88 @@ export default function AdminPage() {
             </div>
 
             {activeTab === "profile" && (
-              <form className="admin-tab-panel" onSubmit={handleSaveProfile}>
-                <label className="field">
-                  <span className="field-label">显示名</span>
-                  <input
-                    className="field-input"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  <span className="field-label">个性签名</span>
-                  <input
-                    className="field-input"
-                    type="text"
-                    required
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  <span className="field-label">位置与状态</span>
-                  <input
-                    className="field-input"
-                    type="text"
-                    required
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  <span className="field-label">此刻 / Now（每行一句）</span>
-                  <textarea
-                    className="ask-textarea"
-                    rows={4}
-                    required
-                    value={nowText}
-                    onChange={(e) => setNowText(e.target.value)}
-                  />
-                </label>
-                <div className="admin-row">
-                  <span className="note-feedback" style={{ margin: 0 }}>
-                    {profileFeedback}
-                  </span>
-                  <button className="admin-btn" type="submit" disabled={profilePending}>
-                    保存更改
-                  </button>
-                </div>
-              </form>
+              <div className="admin-tab-panel">
+                {nowSuggestion && nowSuggestion.length > 0 && (
+                  <div className="admin-box">
+                    <p className="admin-box-title">AI 根据近期动态草拟的「此刻 / Now」建议</p>
+                    <div className="now-list" style={{ gap: 6 }}>
+                      {nowSuggestion.map((line, i) => (
+                        <p key={i} style={{ fontSize: 15 }}>
+                          {line}
+                        </p>
+                      ))}
+                    </div>
+                    <div className="admin-actions-inline">
+                      <button
+                        type="button"
+                        className="admin-btn"
+                        disabled={profilePending}
+                        onClick={handleApplyNowSuggestion}
+                      >
+                        采用并保存
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-btn-ghost"
+                        onClick={handleDismissNowSuggestion}
+                      >
+                        忽略
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <form className="admin-tab-panel" onSubmit={handleSaveProfile}>
+                  <label className="field">
+                    <span className="field-label">显示名</span>
+                    <input
+                      className="field-input"
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">个性签名</span>
+                    <input
+                      className="field-input"
+                      type="text"
+                      required
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">位置与状态</span>
+                    <input
+                      className="field-input"
+                      type="text"
+                      required
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">此刻 / Now（每行一句）</span>
+                    <textarea
+                      className="ask-textarea"
+                      rows={4}
+                      required
+                      value={nowText}
+                      onChange={(e) => setNowText(e.target.value)}
+                    />
+                  </label>
+                  <div className="admin-row">
+                    <span className="note-feedback" style={{ margin: 0 }}>
+                      {profileFeedback}
+                    </span>
+                    <button className="admin-btn" type="submit" disabled={profilePending}>
+                      保存更改
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
 
             {activeTab === "fragments" && (
@@ -391,15 +514,96 @@ export default function AdminPage() {
                   <span className="note-feedback" style={{ margin: 0 }}>
                     {syncFeedback}
                   </span>
-                  <button
-                    className="admin-btn-outline"
-                    type="button"
-                    disabled={syncPending}
-                    onClick={handleSyncX}
-                  >
-                    同步 X 亮点
-                  </button>
+                  <div className="admin-actions-inline">
+                    <button
+                      className="admin-btn-outline"
+                      type="button"
+                      onClick={() => setShowPastePanel((v) => !v)}
+                    >
+                      {showPastePanel ? "收起粘贴" : "粘贴让 AI 整理"}
+                    </button>
+                    <button
+                      className="admin-btn-outline"
+                      type="button"
+                      disabled={syncPending}
+                      onClick={() => handleSyncX()}
+                    >
+                      AI 同步 X
+                    </button>
+                  </div>
                 </div>
+
+                {showPastePanel && (
+                  <div className="admin-box">
+                    <p className="admin-box-title">
+                      粘贴最近几条推文或碎碎念（不同条之间空一行），AI 会自动过滤隐私并整理成草稿：
+                    </p>
+                    <textarea
+                      className="ask-textarea"
+                      rows={5}
+                      value={pasteRawText}
+                      onChange={(e) => setPasteRawText(e.target.value)}
+                      placeholder="粘贴近期动态文本……"
+                    />
+                    <div className="admin-row">
+                      <span className="field-label">整理后会先存入下方「待审核草稿」</span>
+                      <button
+                        type="button"
+                        className="admin-btn"
+                        disabled={syncPending || !pasteRawText.trim()}
+                        onClick={() => handleSyncX(pasteRawText)}
+                      >
+                        开始整理
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {draftFragments.length > 0 && (
+                  <div>
+                    <h2 className="admin-section-heading">
+                      待审核草稿 ({draftFragments.length}) · 确认前不会公开
+                    </h2>
+                    <ul className="admin-list">
+                      {draftFragments.map((item) => (
+                        <li key={item.id} className="admin-list-item">
+                          <div className="admin-item-head">
+                            <span>
+                              {item.dateLabel}
+                              {item.tag ? ` · ${item.tag}` : ""}
+                              {item.source === "ai_digest" ? " · AI 周记" : " · X 精选"}
+                            </span>
+                            <button
+                              type="button"
+                              className="admin-btn-ghost"
+                              onClick={() => handleDeleteFragment(item.id)}
+                            >
+                              丢弃
+                            </button>
+                          </div>
+                          <textarea
+                            className="ask-textarea"
+                            rows={3}
+                            value={draftEdits[item.id] ?? item.content}
+                            onChange={(e) =>
+                              setDraftEdits((prev) => ({ ...prev, [item.id]: e.target.value }))
+                            }
+                          />
+                          <div className="admin-row">
+                            <span className="field-label">可直接微调文字后再发布</span>
+                            <button
+                              type="button"
+                              className="admin-btn"
+                              onClick={() => handlePublishDraft(item)}
+                            >
+                              发布到归档
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 <form className="admin-subform" onSubmit={handleAddFragment}>
                   <label className="field" style={{ maxWidth: 140 }}>
@@ -410,11 +614,11 @@ export default function AdminPage() {
                       required
                       value={newFragDate}
                       onChange={(e) => setNewFragDate(e.target.value)}
-                      placeholder="2026.12.09"
+                      placeholder="2026.12.10"
                     />
                   </label>
                   <label className="field">
-                    <span className="field-label">写一条新的碎碎念</span>
+                    <span className="field-label">手动写一条新的碎碎念（直接公开）</span>
                     <textarea
                       className="ask-textarea"
                       rows={3}
@@ -434,30 +638,42 @@ export default function AdminPage() {
                   </div>
                 </form>
 
-                <ul className="admin-list">
-                  {fragments.length === 0 ? (
-                    <li className="admin-empty">暂无碎碎念。</li>
-                  ) : (
-                    fragments.map((item) => (
-                      <li key={item.id} className="admin-list-item">
-                        <div className="admin-item-head">
-                          <span>
-                            {item.dateLabel}
-                            {item.source === "x_highlight" ? " · X 亮点" : ""}
-                          </span>
-                          <button
-                            type="button"
-                            className="admin-btn-ghost"
-                            onClick={() => handleDeleteFragment(item.id)}
-                          >
-                            删除
-                          </button>
-                        </div>
-                        <p className="fragment-text">{item.content}</p>
-                      </li>
-                    ))
-                  )}
-                </ul>
+                <div>
+                  <h2 className="admin-section-heading">已公开归档 ({publishedFragments.length})</h2>
+                  <ul className="admin-list">
+                    {publishedFragments.length === 0 ? (
+                      <li className="admin-empty">暂无已公开的碎碎念。</li>
+                    ) : (
+                      publishedFragments.map((item) => (
+                        <li key={item.id} className="admin-list-item">
+                          <div className="admin-item-head">
+                            <span>
+                              {item.dateLabel}
+                              {item.tag ? ` · ${item.tag}` : ""}
+                            </span>
+                            <div className="admin-actions-inline">
+                              <button
+                                type="button"
+                                className="admin-btn-ghost"
+                                onClick={() => handleUnpublishFragment(item.id)}
+                              >
+                                转回草稿
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-btn-ghost"
+                                onClick={() => handleDeleteFragment(item.id)}
+                              >
+                                删除
+                              </button>
+                            </div>
+                          </div>
+                          <p className="fragment-text">{item.content}</p>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                </div>
               </div>
             )}
 

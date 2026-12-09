@@ -1,6 +1,8 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { curatePostsWithAI, isAiConfigured, type RawPostInput } from "@/lib/ai-curator";
 import { formatDateLabel } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -9,7 +11,9 @@ export const dynamic = "force-dynamic";
 interface SyncedFragmentRow {
   external_id: string;
   content: string;
-  source: "x_highlight";
+  source: "x_highlight" | "ai_digest";
+  status: "draft" | "published";
+  tag: string | null;
   source_url: string | null;
   published_at: string;
   date_label: string;
@@ -84,6 +88,8 @@ function parseRssOrAtom(xmlText: string): SyncedFragmentRow[] {
       external_id: externalId,
       content: content.slice(0, 2000),
       source: "x_highlight",
+      status: "draft",
+      tag: null,
       source_url: link || null,
       published_at: publishedAt,
       date_label: formatDateLabel(publishedAt),
@@ -121,6 +127,8 @@ function parseJsonFeed(json: Record<string, unknown>): SyncedFragmentRow[] {
       external_id: tweetId ? `x_${tweetId}` : `feed_${link || publishedAt}`,
       content: content.slice(0, 2000),
       source: "x_highlight",
+      status: "draft",
+      tag: null,
       source_url: link,
       published_at: publishedAt,
       date_label: formatDateLabel(publishedAt),
@@ -180,6 +188,8 @@ async function fetchFromXApi(
       external_id: `x_${t.id}`,
       content: content.slice(0, 2000),
       source: "x_highlight",
+      status: "draft",
+      tag: null,
       source_url: `https://x.com/${handle}/status/${t.id}`,
       published_at: publishedAt,
       date_label: formatDateLabel(publishedAt),
@@ -203,6 +213,10 @@ async function authorizeRequest(req: NextRequest): Promise<boolean> {
   return false;
 }
 
+function shortHash(text: string): string {
+  return crypto.createHash("sha256").update(text).digest("hex").slice(0, 14);
+}
+
 async function handleSync(req: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -219,41 +233,128 @@ async function handleSync(req: NextRequest) {
     return NextResponse.json({ error: "未授权的同步请求" }, { status: 401 });
   }
 
+  // 支持后台直接粘贴文本让 AI 整理，也支持定时拉取 X 订阅源
+  let rawText = "";
+  if (req.method === "POST") {
+    try {
+      const body = (await req.json()) as { rawText?: string };
+      rawText = typeof body?.rawText === "string" ? body.rawText.trim() : "";
+    } catch {
+      // 无 body 时走自动拉取模式
+    }
+  }
+
   try {
-    let items: SyncedFragmentRow[] = [];
-    if (process.env.X_HIGHLIGHTS_FEED_URL) {
-      items = await fetchFromFeedUrl(process.env.X_HIGHLIGHTS_FEED_URL);
+    const adminSupabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
+    });
+
+    let rawPosts: RawPostInput[] = [];
+    let fetchedRows: SyncedFragmentRow[] = [];
+
+    if (rawText) {
+      const today = formatDateLabel(new Date().toISOString());
+      rawPosts = rawText
+        .split(/\n{2,}/)
+        .map((chunk) => chunk.trim())
+        .filter(Boolean)
+        .map((content) => ({ dateLabel: today, content, sourceUrl: null }));
+    } else if (process.env.X_HIGHLIGHTS_FEED_URL) {
+      fetchedRows = await fetchFromFeedUrl(process.env.X_HIGHLIGHTS_FEED_URL);
+      rawPosts = fetchedRows.map((r) => ({
+        dateLabel: r.date_label,
+        content: r.content,
+        sourceUrl: r.source_url,
+      }));
     } else if (process.env.X_BEARER_TOKEN && process.env.X_USER_ID) {
-      items = await fetchFromXApi(
+      fetchedRows = await fetchFromXApi(
         process.env.X_BEARER_TOKEN,
         process.env.X_USER_ID,
         process.env.X_USERNAME
       );
+      rawPosts = fetchedRows.map((r) => ({
+        dateLabel: r.date_label,
+        content: r.content,
+        sourceUrl: r.source_url,
+      }));
     } else {
       return NextResponse.json(
         {
           error:
-            "尚未配置 X 亮点数据源，请在 Vercel 环境变量中设置 X_HIGHLIGHTS_FEED_URL（或 X_BEARER_TOKEN + X_USER_ID）",
+            "尚未配置 X 数据源（X_HIGHLIGHTS_FEED_URL），你可以先在下方「粘贴动态让 AI 整理」里直接贴入近期推文体验。",
         },
         { status: 400 }
       );
     }
 
-    items.sort(
-      (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
-    );
-
-    if (items.length === 0) {
-      return NextResponse.json({ synced: 0, message: "数据源暂未返回新内容" });
+    if (rawPosts.length === 0) {
+      return NextResponse.json({ synced: 0, mode: "empty", message: "暂未读取到新内容" });
     }
 
-    const adminSupabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
+    const nowIso = new Date().toISOString();
+    let rowsToSave: SyncedFragmentRow[] = [];
+    let hasNowSuggestion = false;
+
+    if (isAiConfigured()) {
+      const curated = await curatePostsWithAI(rawPosts);
+
+      if (curated.digest?.content) {
+        rowsToSave.push({
+          external_id: `ai_digest_${shortHash(curated.digest.dateLabel + curated.digest.content)}`,
+          date_label: curated.digest.dateLabel || formatDateLabel(nowIso),
+          content: curated.digest.content.slice(0, 2000),
+          source: "ai_digest",
+          status: "draft",
+          tag: curated.digest.tag || "周记",
+          source_url: null,
+          published_at: nowIso,
+        });
+      }
+
+      for (const pick of curated.picks) {
+        rowsToSave.push({
+          external_id: `ai_pick_${shortHash(pick.content)}`,
+          date_label: pick.dateLabel || formatDateLabel(nowIso),
+          content: pick.content.slice(0, 2000),
+          source: "x_highlight",
+          status: "draft",
+          tag: pick.tag || null,
+          source_url: pick.sourceUrl || null,
+          published_at: nowIso,
+        });
+      }
+
+      if (curated.nowSuggestion && curated.nowSuggestion.length > 0) {
+        await adminSupabase
+          .from("site_settings")
+          .update({ now_suggestion: curated.nowSuggestion })
+          .eq("id", 1);
+        hasNowSuggestion = true;
+      }
+    } else if (fetchedRows.length > 0) {
+      // 未配置 AI Key 时，直接把拉取到的 X 亮点存成待审核草稿
+      rowsToSave = fetchedRows;
+    } else {
+      return NextResponse.json(
+        {
+          error:
+            "尚未配置 AI 密钥，请在 Vercel 环境变量添加 GEMINI_API_KEY 或 OPENAI_API_KEY（支持 DeepSeek / OpenAI）。",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (rowsToSave.length === 0) {
+      return NextResponse.json({
+        synced: 0,
+        hasNowSuggestion,
+        message: "AI 判断近期没有需要归档的新内容。",
+      });
+    }
 
     const { data, error } = await adminSupabase
       .from("fragments")
-      .upsert(items, { onConflict: "external_id" })
+      .upsert(rowsToSave, { onConflict: "external_id", ignoreDuplicates: true })
       .select("id");
 
     if (error) {
@@ -261,13 +362,14 @@ async function handleSync(req: NextRequest) {
     }
 
     return NextResponse.json({
-      synced: data?.length ?? items.length,
-      totalFetched: items.length,
-      updatedAt: new Date().toISOString(),
+      synced: data?.length ?? rowsToSave.length,
+      usedAi: isAiConfigured(),
+      hasNowSuggestion,
+      updatedAt: nowIso,
     });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "同步过程中出现错误" },
+      { error: err instanceof Error ? err.message : "同步整理过程中出现错误" },
       { status: 500 }
     );
   }

@@ -21,18 +21,35 @@ export async function PUT(req: NextRequest) {
     bio?: string;
     location?: string;
     nowLines?: string[];
+    clearSuggestion?: boolean;
   };
+
+  if (body.clearSuggestion && body.name === undefined) {
+    const { error } = await supabase
+      .from("site_settings")
+      .update({ now_suggestion: null })
+      .eq("id", 1);
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  const updatePayload: Record<string, unknown> = {
+    id: 1,
+    name: (body.name || "Wincy").trim(),
+    bio: (body.bio || "").trim(),
+    location: (body.location || "").trim(),
+    now_lines: Array.isArray(body.nowLines) ? body.nowLines : [],
+    updated_at: new Date().toISOString(),
+  };
+  if (body.clearSuggestion) {
+    updatePayload.now_suggestion = null;
+  }
 
   const { error } = await supabase
     .from("site_settings")
-    .upsert({
-      id: 1,
-      name: (body.name || "Wincy").trim(),
-      bio: (body.bio || "").trim(),
-      location: (body.location || "").trim(),
-      now_lines: Array.isArray(body.nowLines) ? body.nowLines : [],
-      updated_at: new Date().toISOString(),
-    })
+    .upsert(updatePayload)
     .eq("id", 1);
 
   if (error) {

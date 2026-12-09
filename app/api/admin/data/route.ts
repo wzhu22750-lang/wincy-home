@@ -37,7 +37,7 @@ export async function GET() {
     supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
     supabase
       .from("fragments")
-      .select("id, date_label, content, source, source_url, published_at")
+      .select("*")
       .order("published_at", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase.from("messages").select("*").order("created_at", { ascending: false }),
@@ -55,6 +55,10 @@ export async function GET() {
           Array.isArray(s.now_lines) && s.now_lines.length > 0
             ? s.now_lines
             : DEFAULT_SETTINGS.nowLines,
+        nowSuggestion:
+          Array.isArray(s.now_suggestion) && s.now_suggestion.length > 0
+            ? s.now_suggestion
+            : null,
       }
     : DEFAULT_SETTINGS;
 
@@ -63,7 +67,14 @@ export async function GET() {
         id: row.id as string,
         dateLabel: row.date_label as string,
         content: row.content as string,
-        source: row.source === "x_highlight" ? "x_highlight" : "manual",
+        source:
+          row.source === "x_highlight"
+            ? "x_highlight"
+            : row.source === "ai_digest"
+              ? "ai_digest"
+              : "manual",
+        status: row.status === "draft" ? "draft" : "published",
+        tag: (row.tag as string | null) ?? null,
         sourceUrl: (row.source_url as string | null) ?? null,
         publishedAt: row.published_at as string,
       }))

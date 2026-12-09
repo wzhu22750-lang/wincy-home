@@ -5,13 +5,16 @@ export interface SiteSettings {
   xUrl: string;
   xHandle: string;
   nowLines: string[];
+  nowSuggestion?: string[] | null;
 }
 
 export interface FragmentItem {
   id: string;
   dateLabel: string;
   content: string;
-  source: "manual" | "x_highlight";
+  source: "manual" | "x_highlight" | "ai_digest";
+  status: "draft" | "published";
+  tag: string | null;
   sourceUrl: string | null;
   publishedAt: string;
 }

@@ -23,7 +23,10 @@ export default async function FragmentsPage() {
             fragments.map((item) => (
               <li key={item.id} className="fragment-item">
                 <div className="fragment-head">
-                  <span className="fragment-date">{item.dateLabel}</span>
+                  <span className="fragment-date">
+                    {item.dateLabel}
+                    {item.tag ? ` · ${item.tag}` : ""}
+                  </span>
                   {item.sourceUrl ? (
                     <a
                       className="fragment-source-link"

@@ -670,6 +670,36 @@ body {
   color: var(--faint);
 }
 
+.admin-box {
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-box-title {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.admin-actions-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-section-heading {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
 /* ==========================================================================
    手机端适配（与 9:16 手机示意图严格一致）
    ========================================================================== */

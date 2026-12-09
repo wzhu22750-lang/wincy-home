@@ -18,7 +18,7 @@ export default async function AskPage() {
         </div>
 
         <p className="ask-intro">
-          不需要署名，想问什么、或者只是留一句路过的话都可以。挑出来的回答会安静地放在下面。
+          欢迎来信^ ^
         </p>
 
         <AskForm />

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { formatDateLabel } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -195,16 +196,8 @@ async function authorizeRequest(req: NextRequest): Promise<boolean> {
     return true;
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (token && supabaseUrl && supabaseAnonKey) {
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false },
-    });
-    const { data, error } = await supabase.auth.getUser(token);
-    if (!error && data.user?.id) {
-      return true;
-    }
+  if (await isAdminAuthenticated()) {
+    return true;
   }
 
   return false;

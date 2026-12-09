@@ -2,23 +2,28 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { Session } from "@supabase/supabase-js";
-import {
-  formatDateLabel,
-  getBrowserSupabase,
-  isSupabaseConfigured,
-} from "@/lib/supabase";
-import type { FragmentItem, InboxMessage } from "@/lib/types";
+import { formatDateLabel } from "@/lib/supabase";
+import type { FragmentItem, InboxMessage, SiteSettings } from "@/lib/types";
 
 type AdminTab = "profile" | "fragments" | "inbox";
 
+interface AdminDataResponse {
+  authenticated: boolean;
+  passwordConfigured: boolean;
+  supabaseConfigured: boolean;
+  settings?: SiteSettings;
+  fragments?: FragmentItem[];
+  inbox?: InboxMessage[];
+}
+
 export default function AdminPage() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loadingSession, setLoadingSession] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [passwordConfigured, setPasswordConfigured] = useState(true);
+  const [supabaseConfigured, setSupabaseConfigured] = useState(true);
   const [activeTab, setActiveTab] = useState<AdminTab>("profile");
 
-  // 登录表单
-  const [email, setEmail] = useState("");
+  // 密码登录表单
   const [password, setPassword] = useState("");
   const [loginFeedback, setLoginFeedback] = useState("");
   const [loginPending, setLoginPending] = useState(false);
@@ -47,185 +52,146 @@ export default function AdminPage() {
   const [inboxFeedback, setInboxFeedback] = useState<Record<string, string>>({});
 
   const loadAdminData = useCallback(async () => {
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
+    try {
+      const res = await fetch("/api/admin/data", { cache: "no-store" });
+      const data = (await res.json()) as AdminDataResponse;
+      setAuthenticated(Boolean(data.authenticated));
+      setPasswordConfigured(Boolean(data.passwordConfigured));
+      setSupabaseConfigured(Boolean(data.supabaseConfigured));
 
-    const [settingsRes, fragmentsRes, inboxRes] = await Promise.all([
-      supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-      supabase
-        .from("fragments")
-        .select("id, date_label, content, source, source_url, published_at")
-        .order("published_at", { ascending: false })
-        .order("created_at", { ascending: false }),
-      supabase.from("messages").select("*").order("created_at", { ascending: false }),
-    ]);
-
-    if (settingsRes.data) {
-      setName(settingsRes.data.name || "Wincy");
-      setBio(settingsRes.data.bio || "");
-      setLocation(settingsRes.data.location || "");
-      setNowText(
-        Array.isArray(settingsRes.data.now_lines)
-          ? (settingsRes.data.now_lines as string[]).join("\n")
-          : ""
-      );
-    }
-
-    if (Array.isArray(fragmentsRes.data)) {
-      setFragments(
-        fragmentsRes.data.map((row) => ({
-          id: row.id as string,
-          dateLabel: row.date_label as string,
-          content: row.content as string,
-          source: row.source === "x_highlight" ? "x_highlight" : "manual",
-          sourceUrl: (row.source_url as string | null) ?? null,
-          publishedAt: row.published_at as string,
-        }))
-      );
-    }
-
-    if (Array.isArray(inboxRes.data)) {
-      const list = inboxRes.data as InboxMessage[];
-      setInbox(list);
-      const ans: Record<string, string> = {};
-      const pub: Record<string, boolean> = {};
-      for (const m of list) {
-        ans[m.id] = m.answer || "";
-        pub[m.id] = Boolean(m.is_public);
+      if (data.authenticated) {
+        if (data.settings) {
+          setName(data.settings.name || "Wincy");
+          setBio(data.settings.bio || "");
+          setLocation(data.settings.location || "");
+          setNowText((data.settings.nowLines || []).join("\n"));
+        }
+        if (Array.isArray(data.fragments)) {
+          setFragments(data.fragments);
+        }
+        if (Array.isArray(data.inbox)) {
+          setInbox(data.inbox);
+          const ans: Record<string, string> = {};
+          const pub: Record<string, boolean> = {};
+          for (const m of data.inbox) {
+            ans[m.id] = m.answer || "";
+            pub[m.id] = Boolean(m.is_public);
+          }
+          setDraftAnswers(ans);
+          setDraftPublic(pub);
+        }
       }
-      setDraftAnswers(ans);
-      setDraftPublic(pub);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const supabase = getBrowserSupabase();
-    if (!supabase) {
-      setLoadingSession(false);
-      return;
-    }
-
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-      setLoadingSession(false);
-      if (data.session) {
-        void loadAdminData();
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (nextSession) {
-        void loadAdminData();
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    void loadAdminData();
   }, [loadAdminData]);
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
+    if (!password) {
+      setLoginFeedback("请输入密码。");
+      return;
+    }
 
     setLoginPending(true);
-    setLoginFeedback("登录中……");
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setLoginPending(false);
-    if (error) {
-      setLoginFeedback("邮箱或密码不对。");
-    } else {
-      setLoginFeedback("");
+    setLoginFeedback("验证中……");
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setLoginFeedback(json.error || "密码不对。");
+      } else {
+        setPassword("");
+        setLoginFeedback("");
+        await loadAdminData();
+      }
+    } catch {
+      setLoginFeedback("请求失败，请稍后重试。");
+    } finally {
+      setLoginPending(false);
     }
   }
 
   async function handleLogout() {
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    setSession(null);
+    await fetch("/api/admin/logout", { method: "POST" });
+    setAuthenticated(false);
   }
 
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-
-    const lines = nowText
+    const nowLines = nowText
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
 
     setProfilePending(true);
     setProfileFeedback("保存中……");
-
-    const { error } = await supabase
-      .from("site_settings")
-      .update({
-        name: name.trim(),
-        bio: bio.trim(),
-        location: location.trim(),
-        now_lines: lines,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", 1);
-
-    setProfilePending(false);
-    setProfileFeedback(error ? "保存失败，请检查权限或网络。" : "已更新，首页已同步生效。");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, bio, location, nowLines }),
+      });
+      const json = (await res.json()) as { error?: string };
+      setProfileFeedback(res.ok ? "已更新，首页已同步生效。" : json.error || "保存失败。");
+    } catch {
+      setProfileFeedback("保存失败，请重试。");
+    } finally {
+      setProfilePending(false);
+    }
   }
 
   async function handleAddFragment(e: FormEvent) {
     e.preventDefault();
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-    const text = newFragText.trim();
-    if (!text) return;
+    const content = newFragText.trim();
+    if (!content) return;
 
     setFragPending(true);
     setFragFeedback("发布中……");
-
-    const { error } = await supabase.from("fragments").insert({
-      date_label: newFragDate.trim() || formatDateLabel(new Date().toISOString()),
-      content: text,
-      source: "manual",
-      published_at: new Date().toISOString(),
-    });
-
-    setFragPending(false);
-    if (error) {
+    try {
+      const res = await fetch("/api/admin/fragments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dateLabel: newFragDate, content }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFragFeedback(json.error || "发布失败。");
+      } else {
+        setNewFragText("");
+        setFragFeedback("已发布。");
+        await loadAdminData();
+      }
+    } catch {
       setFragFeedback("发布失败，请重试。");
-      return;
+    } finally {
+      setFragPending(false);
     }
-    setNewFragText("");
-    setFragFeedback("已发布。");
-    await loadAdminData();
   }
 
   async function handleDeleteFragment(id: string) {
     if (!confirm("确定删除这条碎碎念？")) return;
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-    const { error } = await supabase.from("fragments").delete().eq("id", id);
-    if (!error) {
+    const res = await fetch(`/api/admin/fragments?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
       await loadAdminData();
     }
   }
 
   async function handleSyncX() {
-    if (!session?.access_token) return;
     setSyncPending(true);
     setSyncFeedback("正在同步 X 亮点……");
-
     try {
-      const res = await fetch("/api/sync-x", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
+      const res = await fetch("/api/sync-x", { method: "POST" });
       const json = (await res.json()) as { synced?: number; error?: string };
       if (!res.ok) {
         setSyncFeedback(json.error || "同步失败，请检查环境变量配置。");
@@ -241,9 +207,6 @@ export default function AdminPage() {
   }
 
   async function handleSaveReply(msg: InboxMessage) {
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-
     const answerText = (draftAnswers[msg.id] || "").trim();
     const wantPublic = Boolean(draftPublic[msg.id]);
 
@@ -253,32 +216,32 @@ export default function AdminPage() {
     }
 
     setInboxFeedback((prev) => ({ ...prev, [msg.id]: "保存中……" }));
-
-    const { error } = await supabase
-      .from("messages")
-      .update({
-        answer: answerText || null,
-        is_public: wantPublic && Boolean(answerText),
-        answered_at: answerText ? new Date().toISOString() : null,
-      })
-      .eq("id", msg.id);
-
-    setInboxFeedback((prev) => ({
-      ...prev,
-      [msg.id]: error
-        ? "保存失败，请重试。"
-        : wantPublic
-          ? "已保存并公开到匿名提问箱。"
-          : "已保存。",
-    }));
+    try {
+      const res = await fetch("/api/admin/messages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: msg.id, answer: answerText, isPublic: wantPublic }),
+      });
+      const json = (await res.json()) as { error?: string; isPublic?: boolean };
+      setInboxFeedback((prev) => ({
+        ...prev,
+        [msg.id]: res.ok
+          ? json.isPublic
+            ? "已保存并公开到匿名提问箱。"
+            : "已保存。"
+          : json.error || "保存失败。",
+      }));
+    } catch {
+      setInboxFeedback((prev) => ({ ...prev, [msg.id]: "保存失败，请重试。" }));
+    }
   }
 
   async function handleDeleteMessage(id: string) {
     if (!confirm("确定删除这条来信？")) return;
-    const supabase = getBrowserSupabase();
-    if (!supabase) return;
-    const { error } = await supabase.from("messages").delete().eq("id", id);
-    if (!error) {
+    const res = await fetch(`/api/admin/messages?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
       await loadAdminData();
     }
   }
@@ -295,40 +258,28 @@ export default function AdminPage() {
           <h1 className="subpage-title">日记本后台</h1>
         </div>
 
-        {!isSupabaseConfigured ? (
-          <div className="admin-notice">
-            <p>当前尚未配置 Supabase，页面正在使用本地默认数据运行。</p>
-            <p>
-              在 Vercel 环境变量（或本地 <code>.env.local</code>）中填入{" "}
-              <code>NEXT_PUBLIC_SUPABASE_URL</code> 与{" "}
-              <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> 后，即可在此实时修改内容并查看匿名收件箱。
-            </p>
-          </div>
-        ) : loadingSession ? (
+        {loading ? (
           <p className="admin-empty">正在读取状态……</p>
-        ) : !session ? (
+        ) : !passwordConfigured ? (
+          <div className="admin-notice">
+            <p>
+              服务端尚未设置 <code>ADMIN_PASSWORD</code> 环境变量。
+            </p>
+            <p>请在 Vercel 环境变量（或本地 <code>.env.local</code>）中配置后台密码后刷新页面。</p>
+          </div>
+        ) : !authenticated ? (
           <form className="admin-panel" onSubmit={handleLogin}>
-            <p className="ask-intro">请使用你在 Supabase 后台创建的管理员邮箱登录。</p>
+            <p className="ask-intro">输入密码以进入日记本后台。</p>
             <label className="field">
-              <span className="field-label">邮箱</span>
-              <input
-                className="field-input"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">密码</span>
+              <span className="field-label">访问密码</span>
               <input
                 className="field-input"
                 type="password"
+                autoFocus
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="请输入密码"
               />
             </label>
             <div className="admin-row">
@@ -336,12 +287,22 @@ export default function AdminPage() {
                 {loginFeedback}
               </span>
               <button className="admin-btn" type="submit" disabled={loginPending}>
-                登录
+                进入
               </button>
             </div>
           </form>
         ) : (
           <div>
+            {!supabaseConfigured && (
+              <div className="admin-notice" style={{ marginBottom: 24 }}>
+                <p>
+                  尚未配置 Supabase（<code>NEXT_PUBLIC_SUPABASE_URL</code> 与{" "}
+                  <code>SUPABASE_SERVICE_ROLE_KEY</code>），目前仅展示默认内容，保存前请先在
+                  Vercel 或 <code>.env.local</code> 配好环境变量。
+                </p>
+              </div>
+            )}
+
             <div className="admin-nav">
               <div className="admin-tabs" role="tablist">
                 <button

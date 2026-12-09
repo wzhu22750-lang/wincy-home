@@ -1,0 +1,736 @@
+/* ==========================================================================
+   Wincy · 黑白质感日记个人主页（Next.js App Router）
+   严格黑白灰体系，仅保留头像发间红蓝小花作为唯一彩色点缀
+   ========================================================================== */
+
+:root {
+  --bg: #ffffff;
+  --ink: #111111;
+  --ink-soft: #4a4a4a;
+  --muted: #787878;
+  --faint: #a3a3a3;
+  --line: #e5e5e5;
+  --line-strong: #c8c8c8;
+  --font-serif: "Noto Serif SC", "EB Garamond", "Songti SC", "STSong", "SimSun", Georgia, serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.85;
+}
+
+::selection {
+  background: #111111;
+  color: #ffffff;
+}
+
+/* ---------- 页面容器 ---------- */
+.page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 96px 48px 80px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.view {
+  width: 100%;
+  animation: fadeIn 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- 顶部 Header（小头像在左，ID 与签名在右） ---------- */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-bottom: 34px;
+}
+
+.avatar {
+  width: 68px;
+  height: auto;
+  display: block;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.site-name {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 18px;
+  row-gap: 4px;
+}
+
+.bio {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink-soft);
+  letter-spacing: 0.03em;
+}
+
+.location {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+/* ---------- 细分割线 ---------- */
+.divider {
+  width: 100%;
+  height: 1px;
+  background-color: var(--line);
+  border: 0;
+  margin: 0;
+}
+
+/* ---------- PC 端双栏主体（与示意图严格一致） ---------- */
+.main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.85fr);
+  column-gap: 96px;
+  padding-top: 44px;
+  align-items: start;
+}
+
+.section-label {
+  margin: 0 0 22px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+/* 左栏：此刻 / Now */
+.now-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.now-list p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.9;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+
+/* 右栏：索引 / Index + 底部匿名输入 */
+.right-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.index-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.index-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.index-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  width: 100%;
+  transition: opacity 0.2s ease;
+}
+
+.index-link .arrow {
+  font-size: 15px;
+  color: var(--ink-soft);
+  transition: transform 0.22s ease, color 0.22s ease;
+}
+
+.index-link:hover .arrow,
+.index-link:focus-visible .arrow {
+  transform: translateX(4px);
+  color: var(--ink);
+}
+
+.index-link:focus-visible {
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+/* ---------- 底部匿名留字条 ---------- */
+.quick-note {
+  margin-top: 64px;
+}
+
+.note-form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 10px;
+  transition: border-color 0.2s ease;
+}
+
+.note-form:focus-within {
+  border-bottom-color: var(--ink);
+}
+
+.note-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  padding: 4px 0;
+}
+
+.note-input::placeholder {
+  color: var(--faint);
+}
+
+.note-submit {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  letter-spacing: 0.06em;
+  padding: 4px 0 4px 8px;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  flex-shrink: 0;
+}
+
+.note-submit:hover {
+  opacity: 0.55;
+}
+
+.note-submit:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.note-feedback {
+  margin: 10px 0 0;
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+/* ---------- 子页面（/fragments /ask /admin） ---------- */
+.subpage {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.subpage-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 36px;
+}
+
+.back-btn {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  text-decoration: none;
+  letter-spacing: 0.03em;
+  transition: color 0.2s ease;
+}
+
+.back-btn:hover {
+  color: var(--ink);
+}
+
+.subpage-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+/* 碎碎念列表 */
+.fragment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.fragment-item {
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.fragment-item:last-child {
+  border-bottom: 0;
+}
+
+.fragment-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.fragment-date {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+  letter-spacing: 0.06em;
+}
+
+.fragment-source-link {
+  font-size: 12px;
+  color: var(--faint);
+  text-decoration: none;
+  letter-spacing: 0.04em;
+  transition: color 0.2s ease;
+}
+
+.fragment-source-link:hover {
+  color: var(--ink);
+}
+
+.fragment-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.95;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  white-space: pre-wrap;
+}
+
+/* 匿名提问箱 */
+.ask-intro {
+  margin: 0 0 24px;
+  font-size: 15px;
+  color: var(--ink-soft);
+  line-height: 1.9;
+}
+
+.ask-form-wrap {
+  margin-bottom: 48px;
+}
+
+.ask-textarea {
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--ink);
+  padding: 8px 0 12px;
+  transition: border-color 0.2s ease;
+}
+
+.ask-textarea::placeholder {
+  color: var(--faint);
+}
+
+.ask-textarea:focus {
+  border-bottom-color: var(--ink);
+}
+
+.ask-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.qa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.qa-item {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.qa-q {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.qa-a {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink);
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+
+.qa-meta {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--faint);
+  letter-spacing: 0.05em;
+}
+
+/* ---------- 站长后台（/admin） ---------- */
+.admin-notice {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 20px 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.9;
+}
+
+.admin-notice p {
+  margin: 0 0 10px;
+}
+
+.admin-notice p:last-child {
+  margin-bottom: 0;
+}
+
+.admin-notice code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  padding: 0 2px;
+}
+
+.admin-panel,
+.admin-tab-panel,
+.admin-subform {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.admin-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 28px;
+  gap: 16px;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.admin-tab {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 0 4px;
+  border-bottom: 1px solid transparent;
+  letter-spacing: 0.03em;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.admin-tab:hover,
+.admin-tab.is-active {
+  color: var(--ink);
+}
+
+.admin-tab.is-active {
+  border-bottom-color: var(--ink);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+.field-input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  padding: 6px 0 8px;
+  transition: border-color 0.2s ease;
+}
+
+.field-input:focus {
+  border-bottom-color: var(--ink);
+}
+
+.admin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-btn {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  padding: 7px 18px;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.admin-btn:hover {
+  opacity: 0.8;
+}
+
+.admin-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.admin-btn-ghost {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  letter-spacing: 0.03em;
+}
+
+.admin-btn-ghost:hover {
+  color: var(--ink);
+}
+
+.admin-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-btn-outline {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  padding: 6px 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.admin-btn-outline:hover {
+  border-color: var(--ink);
+}
+
+.admin-btn-outline:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.admin-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-list-item {
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--faint);
+  letter-spacing: 0.05em;
+}
+
+.admin-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.admin-empty {
+  padding: 24px 0;
+  font-size: 14px;
+  color: var(--faint);
+}
+
+/* ==========================================================================
+   手机端适配（与 9:16 手机示意图严格一致）
+   ========================================================================== */
+@media (max-width: 768px) {
+  .page {
+    padding: 44px 24px 36px;
+    justify-content: flex-start;
+  }
+
+  .header {
+    gap: 20px;
+    padding-bottom: 26px;
+  }
+
+  .avatar {
+    width: 64px;
+  }
+
+  .site-name {
+    font-size: 32px;
+  }
+
+  .meta-line {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bio {
+    font-size: 15px;
+  }
+
+  .location {
+    font-size: 13px;
+  }
+
+  .main-grid {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 44px;
+    padding-top: 34px;
+  }
+
+  .section-label {
+    margin-bottom: 18px;
+  }
+
+  .now-list {
+    gap: 14px;
+  }
+
+  .now-list p {
+    font-size: 16.5px;
+    line-height: 1.85;
+  }
+
+  .index-link {
+    padding: 17px 0;
+    font-size: 16.5px;
+  }
+
+  .quick-note {
+    margin-top: 56px;
+  }
+}

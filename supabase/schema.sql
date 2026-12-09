@@ -1,0 +1,122 @@
+-- ============================================================================
+-- Wincy 个人主页 · Supabase 数据库初始化脚本
+-- 使用方法：在 Supabase 控制台 -> SQL Editor 中粘贴全部内容并点击 Run
+-- 安全提示：建表后请前往 Authentication -> Providers -> Email
+--          关闭 "Allow new users to sign up"，并在 Users 中手动创建你自己的管理员账号
+-- ============================================================================
+
+-- 1. 站点基础资料与「此刻 / Now」（单行配置，固定 id = 1）
+create table if not exists public.site_settings (
+  id integer primary key check (id = 1),
+  name text not null default 'Wincy',
+  bio text not null default '別讓我飛，將我溫柔豢養',
+  location text not null default '北京 · 冬 · 我的日记本',
+  x_url text not null default 'https://x.com/wincy66',
+  x_handle text not null default 'X / @wincy66',
+  now_lines jsonb not null default '["北京很冷，最近退化到只在寝室待着。","打羽毛球、重读历史、折腾一点匿名小工具。","三十五岁想回江西，在书院学国画和毛笔字。"]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.site_settings (id)
+values (1)
+on conflict (id) do nothing;
+
+-- 2. 碎碎念归档（支持手动发布 + 自动同步 X 亮点，按 published_at 时间顺序排列）
+create table if not exists public.fragments (
+  id uuid primary key default gen_random_uuid(),
+  date_label text not null,
+  content text not null check (char_length(trim(content)) between 1 and 2000),
+  source text not null default 'manual' check (source in ('manual', 'x_highlight')),
+  external_id text unique,
+  source_url text,
+  published_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+-- 兼容已建过旧表的情况，增量补齐字段
+alter table public.fragments add column if not exists source text not null default 'manual';
+alter table public.fragments add column if not exists external_id text;
+alter table public.fragments add column if not exists source_url text;
+alter table public.fragments add column if not exists published_at timestamptz not null default now();
+
+create unique index if not exists idx_fragments_external_id_unique
+  on public.fragments (external_id)
+  where external_id is not null;
+
+-- 预置几条初始碎碎念（仅在表为空时插入）
+insert into public.fragments (date_label, content, source, published_at)
+select v.date_label, v.content, 'manual', v.published_at
+from (values
+  ('2026.12.08', '比较是偷走幸福的小偷。', '2026-12-08T12:00:00+08:00'::timestamptz),
+  ('2026.12.07', '打球就是开心呀 ^ ^', '2026-12-07T18:00:00+08:00'::timestamptz),
+  ('2026.12.06', '回寝室的路上一直在循环播放这首。虽然高中只有两年，但是真的很幸福。', '2026-12-06T22:00:00+08:00'::timestamptz)
+) as v(date_label, content, published_at)
+where not exists (select 1 from public.fragments limit 1);
+
+-- 3. 匿名收件箱与公开问答（首页留字 + 匿名提问箱共用）
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  content text not null check (char_length(trim(content)) between 1 and 500),
+  source text not null default 'home' check (source in ('home', 'ask')),
+  answer text,
+  is_public boolean not null default false,
+  answered_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+-- 常用索引
+create index if not exists idx_fragments_published_at on public.fragments (published_at desc);
+create index if not exists idx_messages_public_created on public.messages (is_public, created_at desc);
+
+-- ============================================================================
+-- 开启 Row Level Security (RLS)
+-- ============================================================================
+alter table public.site_settings enable row level security;
+alter table public.fragments enable row level security;
+alter table public.messages enable row level security;
+
+-- site_settings：所有人可读，仅已登录站长可改
+drop policy if exists "site_settings_public_read" on public.site_settings;
+create policy "site_settings_public_read"
+  on public.site_settings for select
+  using (true);
+
+drop policy if exists "site_settings_admin_write" on public.site_settings;
+create policy "site_settings_admin_write"
+  on public.site_settings for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+-- fragments：所有人可读，仅已登录站长可增删改（后端 Cron 用 service_role 写入）
+drop policy if exists "fragments_public_read" on public.fragments;
+create policy "fragments_public_read"
+  on public.fragments for select
+  using (true);
+
+drop policy if exists "fragments_admin_write" on public.fragments;
+create policy "fragments_admin_write"
+  on public.fragments for all
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+-- messages：
+drop policy if exists "messages_public_insert" on public.messages;
+create policy "messages_public_insert"
+  on public.messages for insert
+  with check (is_public = false and answer is null);
+
+drop policy if exists "messages_select_public_or_admin" on public.messages;
+create policy "messages_select_public_or_admin"
+  on public.messages for select
+  using (is_public = true or auth.role() = 'authenticated');
+
+drop policy if exists "messages_admin_update" on public.messages;
+create policy "messages_admin_update"
+  on public.messages for update
+  using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
+drop policy if exists "messages_admin_delete" on public.messages;
+create policy "messages_admin_delete"
+  on public.messages for delete
+  using (auth.role() = 'authenticated');

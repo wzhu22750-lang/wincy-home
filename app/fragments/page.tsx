@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getFragments } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function FragmentsPage() {
   const fragments = await getFragments();
@@ -11,7 +11,7 @@ export default async function FragmentsPage() {
       <div className="subpage">
         <header className="subpage-sticky">
           <div className="subpage-top">
-            <Link className="back-btn" href="/">
+            <Link className="back-btn" prefetch={true} href="/">
               ← 返回
             </Link>
             <h1 className="subpage-title">碎碎念归档</h1>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { buildReceiptUrl, notifyLetterSent, saveReceiptToken } from "@/lib/receipt-client";
+import { buildReceiptUrl, notifyLetterSent, primeReceiptItem } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
 
 const LOCAL_STORAGE_KEY = "wincy_anonymous_inbox_v1";
@@ -76,7 +76,7 @@ export function AskForm() {
         return;
       }
 
-      saveReceiptToken(json.item.receiptToken);
+      primeReceiptItem(json.item);
       notifyLetterSent();
       setContent("");
       setJustSentToken(json.item.receiptToken);

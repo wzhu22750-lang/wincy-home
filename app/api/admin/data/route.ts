@@ -35,13 +35,20 @@ export async function GET() {
   }
 
   const [settingsRes, fragmentsRes, inboxRes] = await Promise.all([
-    supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+    supabase
+      .from("site_settings")
+      .select("name, bio, location, x_url, x_handle, now_lines, now_suggestion")
+      .eq("id", 1)
+      .maybeSingle(),
     supabase
       .from("fragments")
-      .select("*")
+      .select("id, date_label, content, source, status, tag, source_url, published_at")
       .order("published_at", { ascending: false })
       .order("created_at", { ascending: false }),
-    supabase.from("messages").select("*").order("created_at", { ascending: false }),
+    supabase
+      .from("messages")
+      .select("id, content, source, answer, is_public, answered_at, created_at")
+      .order("created_at", { ascending: false }),
   ]);
 
   const s = settingsRes.data;

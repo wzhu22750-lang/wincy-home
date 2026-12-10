@@ -1,8 +1,16 @@
+import type { VisitorReceiptItem } from "@/lib/types";
+
 export const RECEIPTS_STORAGE_KEY = "wincy_receipts_v1";
 export const RECEIPTS_SEEN_KEY = "wincy_receipts_seen_v1";
 export const RECEIPTS_UPDATED_EVENT = "wincy:receipts-updated";
 export const LETTER_SENT_EVENT = "wincy:letter-sent";
 export const MAX_STORED_RECEIPTS = 50;
+
+const MEMORY_CACHE_TTL_MS = 20_000;
+
+let memoryReceiptsCache: { items: VisitorReceiptItem[]; fetchedAt: number } | null = null;
+let inflightReceiptsPromise: Promise<VisitorReceiptItem[]> | null = null;
+let inflightSeq = 0;
 
 export function notifyLetterSent(): void {
   if (typeof window === "undefined") return;
@@ -16,6 +24,11 @@ export function parseReceiptInput(input: string): string | null {
   }
   const match = trimmed.match(/[?&](?:r|receipt)=([0-9A-Za-z]{37})(?:[&#]|$)/);
   return match ? match[1] : null;
+}
+
+export function hasReceiptsCookieFlag(): boolean {
+  if (typeof document === "undefined") return false;
+  return /(?:^|;\s*)wincy_has_receipts=1(?:;|$)/.test(document.cookie);
 }
 
 export function getStoredReceiptTokens(): string[] {
@@ -69,7 +82,26 @@ export function saveReceiptToken(rawToken: string): string | null {
   return valid;
 }
 
+export function primeReceiptItem(item: VisitorReceiptItem): void {
+  if (typeof window === "undefined") return;
+  const prevItems = memoryReceiptsCache?.items ?? [];
+  memoryReceiptsCache = {
+    items: [item, ...prevItems.filter((i) => i.receiptToken !== item.receiptToken)].slice(
+      0,
+      MAX_STORED_RECEIPTS,
+    ),
+    fetchedAt: Date.now(),
+  };
+  saveReceiptToken(item.receiptToken);
+}
+
 export function removeStoredReceiptToken(token: string): void {
+  if (memoryReceiptsCache) {
+    memoryReceiptsCache = {
+      items: memoryReceiptsCache.items.filter((i) => i.receiptToken !== token),
+      fetchedAt: memoryReceiptsCache.fetchedAt,
+    };
+  }
   const remaining = getStoredReceiptTokens().filter((t) => t !== token);
   writeStoredReceiptTokens(remaining);
 }
@@ -97,6 +129,62 @@ export function syncReceiptTokens(serverTokens: string[]): void {
   } catch {
     // Ignore storage quota or private browsing errors.
   }
+}
+
+export function getMemoryCachedReceipts(): VisitorReceiptItem[] | null {
+  return memoryReceiptsCache ? memoryReceiptsCache.items : null;
+}
+
+export async function fetchCachedReceipts(options?: {
+  force?: boolean;
+}): Promise<VisitorReceiptItem[]> {
+  const tokens = getStoredReceiptTokens();
+
+  if (tokens.length === 0 && !hasReceiptsCookieFlag()) {
+    memoryReceiptsCache = { items: [], fetchedAt: Date.now() };
+    return [];
+  }
+
+  if (
+    !options?.force &&
+    memoryReceiptsCache &&
+    Date.now() - memoryReceiptsCache.fetchedAt < MEMORY_CACHE_TTL_MS
+  ) {
+    return memoryReceiptsCache.items;
+  }
+
+  if (!options?.force && inflightReceiptsPromise) {
+    return inflightReceiptsPromise;
+  }
+
+  const seq = ++inflightSeq;
+  const requestPromise = (async () => {
+    try {
+      const res = await fetch("/api/messages/receipts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tokens }),
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        return memoryReceiptsCache?.items ?? [];
+      }
+      const json = (await res.json()) as { items?: VisitorReceiptItem[] };
+      const items = Array.isArray(json.items) ? json.items : [];
+      syncReceiptTokens(items.map((item) => item.receiptToken));
+      memoryReceiptsCache = { items, fetchedAt: Date.now() };
+      return items;
+    } catch {
+      return memoryReceiptsCache?.items ?? [];
+    } finally {
+      if (inflightSeq === seq) {
+        inflightReceiptsPromise = null;
+      }
+    }
+  })();
+
+  inflightReceiptsPromise = requestPromise;
+  return requestPromise;
 }
 
 export function getSeenRepliesMap(): Record<string, string> {

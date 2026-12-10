@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { curatePostsWithAI, isAiConfigured, type RawPostInput } from "@/lib/ai-curator";
+import { CACHE_TAG_FRAGMENTS, CACHE_TAG_SETTINGS } from "@/lib/cache-tags";
 import { formatDateLabel } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -360,6 +362,10 @@ async function handleSync(req: NextRequest) {
     if (error) {
       throw new Error(`写入 Supabase 失败: ${error.message}`);
     }
+
+    revalidateTag(CACHE_TAG_FRAGMENTS);
+    revalidateTag(CACHE_TAG_SETTINGS);
+    revalidatePath("/fragments");
 
     return NextResponse.json({
       synced: data?.length ?? rowsToSave.length,

@@ -8,13 +8,14 @@ import {
   LETTER_SENT_EVENT,
   RECEIPTS_UPDATED_EVENT,
   buildReceiptUrl,
+  fetchCachedReceipts,
+  getMemoryCachedReceipts,
   getSeenRepliesMap,
   getStoredReceiptTokens,
   markRepliesSeen,
   parseReceiptInput,
   removeStoredReceiptToken,
   saveReceiptToken,
-  syncReceiptTokens,
 } from "@/lib/receipt-client";
 import type { PublicQAItem, VisitorReceiptItem } from "@/lib/types";
 
@@ -32,8 +33,9 @@ export function VisitorInbox({ publicQA }: VisitorInboxProps) {
   const [activeView, setActiveView] = useState<AskBoardView>(() =>
     urlReceiptParam || tabParam === "private" ? "private" : "public",
   );
-  const [items, setItems] = useState<VisitorReceiptItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getMemoryCachedReceipts();
+  const [items, setItems] = useState<VisitorReceiptItem[]>(() => initialCached ?? []);
+  const [loading, setLoading] = useState(() => initialCached === null);
   const [newReplyTokens, setNewReplyTokens] = useState<Set<string>>(() => new Set());
   const [highlightedToken, setHighlightedToken] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -48,31 +50,16 @@ export function VisitorInbox({ publicQA }: VisitorInboxProps) {
     };
   }, []);
 
-  const loadReceipts = useCallback(async () => {
-    const tokens = getStoredReceiptTokens();
+  const loadReceipts = useCallback(async (force = false) => {
     const currentReqId = ++requestIdRef.current;
 
     try {
-      const res = await fetch("/api/messages/receipts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tokens }),
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        if (currentReqId === requestIdRef.current) {
-          setLoading(false);
-        }
-        return;
-      }
-
-      const json = (await res.json()) as { ok?: boolean; items?: VisitorReceiptItem[] };
+      const rawFetched = await fetchCachedReceipts({ force });
       if (currentReqId !== requestIdRef.current) return;
 
-      const fetched = (Array.isArray(json.items) ? json.items : []).filter(
+      const fetched = rawFetched.filter(
         (item) => !removedTokensRef.current.has(item.receiptToken),
       );
-      syncReceiptTokens(fetched.map((item) => item.receiptToken));
 
       const seenMap = getSeenRepliesMap();
       const freshTokens = new Set<string>();
@@ -91,8 +78,6 @@ export function VisitorInbox({ publicQA }: VisitorInboxProps) {
       }
 
       setItems(fetched);
-    } catch {
-      // Ignore transient network errors when checking cached receipts.
     } finally {
       if (currentReqId === requestIdRef.current) {
         setLoading(false);
@@ -101,33 +86,41 @@ export function VisitorInbox({ publicQA }: VisitorInboxProps) {
   }, []);
 
   useEffect(() => {
+    let needsForce = false;
     if (urlReceiptParam) {
       const parsed = parseReceiptInput(urlReceiptParam);
       if (parsed) {
         removedTokensRef.current.delete(parsed);
+        const alreadyCached = (getMemoryCachedReceipts() || []).some(
+          (i) => i.receiptToken === parsed,
+        );
         saveReceiptToken(parsed);
         setHighlightedToken(parsed);
         setActiveView("private");
+        needsForce = !alreadyCached;
       }
     } else if (tabParam === "private") {
       setActiveView("private");
     }
-    void loadReceipts();
+    void loadReceipts(needsForce);
   }, [urlReceiptParam, tabParam, loadReceipts]);
 
   useEffect(() => {
     const handleUpdate = () => {
-      void loadReceipts();
+      void loadReceipts(false);
+    };
+    const handleStorage = () => {
+      void loadReceipts(true);
     };
     const handleSent = () => {
       setActiveView("private");
     };
     window.addEventListener(RECEIPTS_UPDATED_EVENT, handleUpdate);
-    window.addEventListener("storage", handleUpdate);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(LETTER_SENT_EVENT, handleSent);
     return () => {
       window.removeEventListener(RECEIPTS_UPDATED_EVENT, handleUpdate);
-      window.removeEventListener("storage", handleUpdate);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(LETTER_SENT_EVENT, handleSent);
     };
   }, [loadReceipts]);

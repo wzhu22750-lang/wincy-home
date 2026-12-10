@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase } from "@/lib/admin-auth";
 import {
-  RECEIPTS_COOKIE_MAX_AGE,
   RECEIPTS_COOKIE_NAME,
+  applyReceiptsCookies,
   createReceiptToken,
   parseCookieReceiptTokens,
-  serializeCookieReceiptTokens,
   verifyReceiptToken,
 } from "@/lib/receipt";
 import { parseReplyContent } from "@/lib/reply-format";
@@ -16,17 +15,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_QUERY_TOKENS = 50;
-
-function setReceiptsCookie(res: NextResponse, tokens: string[]): void {
-  const serialized = serializeCookieReceiptTokens(tokens);
-  res.cookies.set(RECEIPTS_COOKIE_NAME, serialized, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: serialized ? RECEIPTS_COOKIE_MAX_AGE : 0,
-  });
-}
 
 export async function POST(req: NextRequest) {
   let body: { tokens?: unknown; removeToken?: unknown } = {};
@@ -74,7 +62,7 @@ export async function POST(req: NextRequest) {
       { headers: { "Cache-Control": "no-store" } },
     );
     if (rawCookieTokens.length > 0 || removedId) {
-      setReceiptsCookie(res, []);
+      applyReceiptsCookies(res, []);
     }
     return res;
   }
@@ -86,7 +74,7 @@ export async function POST(req: NextRequest) {
       { headers: { "Cache-Control": "no-store" } },
     );
     if (removedId || rawClientTokens.length > 0) {
-      setReceiptsCookie(res, validTokens);
+      applyReceiptsCookies(res, validTokens);
     }
     return res;
   }
@@ -127,7 +115,7 @@ export async function POST(req: NextRequest) {
     { ok: true, items },
     { headers: { "Cache-Control": "no-store" } },
   );
-  setReceiptsCookie(
+  applyReceiptsCookies(
     res,
     items.map((item) => item.receiptToken),
   );

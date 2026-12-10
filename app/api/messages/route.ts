@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase } from "@/lib/admin-auth";
 import {
-  RECEIPTS_COOKIE_MAX_AGE,
   RECEIPTS_COOKIE_NAME,
+  applyReceiptsCookies,
   createReceiptToken,
   parseCookieReceiptTokens,
-  serializeCookieReceiptTokens,
 } from "@/lib/receipt";
 import { formatDateLabel } from "@/lib/supabase";
 import type { VisitorReceiptItem } from "@/lib/types";
@@ -76,21 +75,11 @@ export async function POST(req: NextRequest) {
   const existingCookieTokens = parseCookieReceiptTokens(
     req.cookies.get(RECEIPTS_COOKIE_NAME)?.value,
   );
-  const mergedCookieValue = serializeCookieReceiptTokens([
-    item.receiptToken,
-    ...existingCookieTokens,
-  ]);
 
   const res = NextResponse.json(
     { ok: true, item },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-  res.cookies.set(RECEIPTS_COOKIE_NAME, mergedCookieValue, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: RECEIPTS_COOKIE_MAX_AGE,
-  });
+  applyReceiptsCookies(res, [item.receiptToken, ...existingCookieTokens]);
   return res;
 }

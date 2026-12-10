@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import type { NextResponse } from "next/server";
 
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const BASE = 62n;
@@ -7,6 +8,7 @@ const MAX_216_BIT = 1n << 216n;
 const MAC_BYTES = 11;
 
 export const RECEIPTS_COOKIE_NAME = "wincy_receipts";
+export const RECEIPTS_PRESENCE_COOKIE_NAME = "wincy_has_receipts";
 export const RECEIPTS_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 export const MAX_COOKIE_RECEIPTS = 25;
 
@@ -126,4 +128,25 @@ export function serializeCookieReceiptTokens(tokens: string[]): string {
     if (out.length >= MAX_COOKIE_RECEIPTS) break;
   }
   return out.join(",");
+}
+
+export function applyReceiptsCookies(res: NextResponse, tokens: string[]): void {
+  const serialized = serializeCookieReceiptTokens(tokens);
+  const secure = process.env.NODE_ENV === "production";
+  const maxAge = serialized ? RECEIPTS_COOKIE_MAX_AGE : 0;
+
+  res.cookies.set(RECEIPTS_COOKIE_NAME, serialized, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge,
+  });
+  res.cookies.set(RECEIPTS_PRESENCE_COOKIE_NAME, serialized ? "1" : "", {
+    httpOnly: false,
+    sameSite: "lax",
+    secure,
+    path: "/",
+    maxAge,
+  });
 }

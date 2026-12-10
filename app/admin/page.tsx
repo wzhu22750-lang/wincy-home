@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   useCallback,
@@ -9,7 +10,6 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { HandwritingPad } from "@/components/HandwritingPad";
 import { ReplyContent } from "@/components/ReplyContent";
 import { UnderlineTabs } from "@/components/UnderlineTabs";
 import { buildReceiptUrl } from "@/lib/receipt-client";
@@ -20,6 +20,16 @@ import {
 } from "@/lib/reply-format";
 import { formatDateLabel } from "@/lib/supabase";
 import type { FragmentItem, InboxMessage, SiteSettings } from "@/lib/types";
+
+const HandwritingPad = dynamic(
+  () => import("@/components/HandwritingPad").then((m) => m.HandwritingPad),
+  {
+    ssr: false,
+    loading: () => <div className="ink-pad-loading">正在准备手写画板……</div>,
+  },
+);
+
+const ADMIN_CACHE_KEY = "wincy_admin_cache_v1";
 
 type AdminTab = "profile" | "fragments" | "inbox";
 type InboxCategory = "pending" | "private" | "public";
@@ -97,6 +107,59 @@ export default function AdminPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const applyAdminSnapshot = useCallback((data: AdminDataResponse) => {
+    if (data.settings) {
+      setName(data.settings.name || "Wincy");
+      setBio(data.settings.bio || "");
+      setLocation(data.settings.location || "");
+      setNowText((data.settings.nowLines || []).join("\n"));
+      setNowSuggestion(data.settings.nowSuggestion ?? null);
+    }
+    if (Array.isArray(data.fragments)) {
+      setFragments(data.fragments);
+      const edits: Record<string, string> = {};
+      for (const f of data.fragments) {
+        if (f.status === "draft") {
+          edits[f.id] = f.content;
+        }
+      }
+      setDraftEdits(edits);
+    }
+    if (Array.isArray(data.inbox)) {
+      setInbox(data.inbox);
+      const ans: Record<string, string> = {};
+      const fonts: Record<string, ReplyFontStyle> = {};
+      const inks: Record<string, ReplyInkData | null> = {};
+      const modes: Record<string, ReplyInputMode> = {};
+      const captions: Record<string, boolean> = {};
+      let pendingCount = 0;
+      let privateCount = 0;
+
+      for (const m of data.inbox) {
+        const parsed = parseReplyContent(m.answer);
+        ans[m.id] = parsed.text;
+        fonts[m.id] = parsed.font;
+        inks[m.id] = parsed.ink;
+        modes[m.id] = parsed.ink ? "draw" : parsed.font === "hand" ? "hand" : "serif";
+        captions[m.id] = Boolean(parsed.ink && parsed.text);
+        if (!parsed.hasContent) pendingCount += 1;
+        else if (!m.is_public) privateCount += 1;
+      }
+      setDraftAnswers(ans);
+      setDraftFonts(fonts);
+      setDraftInks(inks);
+      setReplyInputMode(modes);
+      setCaptionOpen(captions);
+
+      if (!didInitInboxCatRef.current) {
+        didInitInboxCatRef.current = true;
+        setInboxCategory(
+          pendingCount > 0 ? "pending" : privateCount > 0 ? "private" : "public",
+        );
+      }
+    }
+  }, []);
+
   const loadAdminData = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/data", { cache: "no-store" });
@@ -106,65 +169,42 @@ export default function AdminPage() {
       setSupabaseConfigured(Boolean(data.supabaseConfigured));
 
       if (data.authenticated) {
-        if (data.settings) {
-          setName(data.settings.name || "Wincy");
-          setBio(data.settings.bio || "");
-          setLocation(data.settings.location || "");
-          setNowText((data.settings.nowLines || []).join("\n"));
-          setNowSuggestion(data.settings.nowSuggestion ?? null);
+        applyAdminSnapshot(data);
+        try {
+          window.sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(data));
+        } catch {
+          // Ignore storage quota errors.
         }
-        if (Array.isArray(data.fragments)) {
-          setFragments(data.fragments);
-          const edits: Record<string, string> = {};
-          for (const f of data.fragments) {
-            if (f.status === "draft") {
-              edits[f.id] = f.content;
-            }
-          }
-          setDraftEdits(edits);
-        }
-        if (Array.isArray(data.inbox)) {
-          setInbox(data.inbox);
-          const ans: Record<string, string> = {};
-          const fonts: Record<string, ReplyFontStyle> = {};
-          const inks: Record<string, ReplyInkData | null> = {};
-          const modes: Record<string, ReplyInputMode> = {};
-          const captions: Record<string, boolean> = {};
-          let pendingCount = 0;
-          let privateCount = 0;
-
-          for (const m of data.inbox) {
-            const parsed = parseReplyContent(m.answer);
-            ans[m.id] = parsed.text;
-            fonts[m.id] = parsed.font;
-            inks[m.id] = parsed.ink;
-            modes[m.id] = parsed.ink ? "draw" : parsed.font === "hand" ? "hand" : "serif";
-            captions[m.id] = Boolean(parsed.ink && parsed.text);
-            if (!parsed.hasContent) pendingCount += 1;
-            else if (!m.is_public) privateCount += 1;
-          }
-          setDraftAnswers(ans);
-          setDraftFonts(fonts);
-          setDraftInks(inks);
-          setReplyInputMode(modes);
-          setCaptionOpen(captions);
-
-          if (!didInitInboxCatRef.current) {
-            didInitInboxCatRef.current = true;
-            setInboxCategory(
-              pendingCount > 0 ? "pending" : privateCount > 0 ? "private" : "public",
-            );
-          }
+      } else {
+        try {
+          window.sessionStorage.removeItem(ADMIN_CACHE_KEY);
+        } catch {
+          // Ignore storage errors.
         }
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyAdminSnapshot]);
 
   useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(ADMIN_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as AdminDataResponse;
+        if (cached && cached.authenticated) {
+          setAuthenticated(true);
+          setPasswordConfigured(Boolean(cached.passwordConfigured));
+          setSupabaseConfigured(Boolean(cached.supabaseConfigured));
+          applyAdminSnapshot(cached);
+          setLoading(false);
+        }
+      }
+    } catch {
+      // Ignore invalid cached JSON.
+    }
     void loadAdminData();
-  }, [loadAdminData]);
+  }, [applyAdminSnapshot, loadAdminData]);
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
@@ -197,6 +237,11 @@ export default function AdminPage() {
   }
 
   async function handleLogout() {
+    try {
+      window.sessionStorage.removeItem(ADMIN_CACHE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
     await fetch("/api/admin/logout", { method: "POST" });
     setAuthenticated(false);
   }
@@ -275,13 +320,17 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dateLabel: newFragDate, content }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json()) as { error?: string; fragment?: FragmentItem };
       if (!res.ok) {
         setFragFeedback(json.error || "发布失败。");
       } else {
         setNewFragText("");
         setFragFeedback("已发布。");
-        await loadAdminData();
+        if (json.fragment) {
+          setFragments((prev) => [json.fragment!, ...prev]);
+        } else {
+          await loadAdminData();
+        }
       }
     } catch {
       setFragFeedback("发布失败，请重试。");
@@ -293,33 +342,54 @@ export default function AdminPage() {
   async function handlePublishDraft(item: FragmentItem) {
     const edited = (draftEdits[item.id] ?? item.content).trim();
     if (!edited) return;
+    const prevFragments = fragments;
+    setFragments((prev) =>
+      prev.map((f) =>
+        f.id === item.id
+          ? { ...f, content: edited, status: "published", publishedAt: new Date().toISOString() }
+          : f,
+      ),
+    );
     const res = await fetch("/api/admin/fragments", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id, content: edited, status: "published" }),
     });
-    if (res.ok) {
+    if (!res.ok) {
+      setFragments(prevFragments);
       await loadAdminData();
     }
   }
 
   async function handleUnpublishFragment(id: string) {
+    const prevFragments = fragments;
+    const target = fragments.find((f) => f.id === id);
+    setFragments((prev) =>
+      prev.map((f) => (f.id === id ? { ...f, status: "draft" } : f)),
+    );
+    if (target) {
+      setDraftEdits((prev) => ({ ...prev, [id]: target.content }));
+    }
     const res = await fetch("/api/admin/fragments", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status: "draft" }),
     });
-    if (res.ok) {
+    if (!res.ok) {
+      setFragments(prevFragments);
       await loadAdminData();
     }
   }
 
   async function handleDeleteFragment(id: string) {
     if (!confirm("确定删除这条内容？")) return;
+    const prevFragments = fragments;
+    setFragments((prev) => prev.filter((f) => f.id !== id));
     const res = await fetch(`/api/admin/fragments?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-    if (res.ok) {
+    if (!res.ok) {
+      setFragments(prevFragments);
       await loadAdminData();
     }
   }
@@ -490,10 +560,14 @@ export default function AdminPage() {
 
   async function handleDeleteMessage(id: string) {
     if (!confirm("确定删除这条来信？")) return;
+    const prevInbox = inbox;
+    setInbox((prev) => prev.filter((m) => m.id !== id));
+    if (editingMsgId === id) setEditingMsgId(null);
     const res = await fetch(`/api/admin/messages?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-    if (res.ok) {
+    if (!res.ok) {
+      setInbox(prevInbox);
       await loadAdminData();
     }
   }
@@ -520,7 +594,7 @@ export default function AdminPage() {
       <div className="subpage">
         <header className={`subpage-sticky ${isScrolled ? "is-scrolled" : ""}`}>
           <div className="subpage-top">
-            <Link className="back-btn" href="/">
+            <Link className="back-btn" prefetch={true} href="/">
               ← 返回主页
             </Link>
             <h1 className="subpage-title">日记本后台</h1>

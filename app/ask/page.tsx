@@ -5,7 +5,7 @@ import { ReplyContent } from "@/components/ReplyContent";
 import { VisitorInbox } from "@/components/VisitorInbox";
 import { getPublicQA } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function AskPage() {
   const qaList = await getPublicQA();
@@ -41,7 +41,7 @@ export default async function AskPage() {
       <div className="subpage">
         <header className="subpage-sticky">
           <div className="subpage-top">
-            <Link className="back-btn" href="/">
+            <Link className="back-btn" prefetch={true} href="/">
               ← 返回
             </Link>
             <h1 className="subpage-title">匿名提问箱</h1>

@@ -1,5 +1,7 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
+import { CACHE_TAG_FRAGMENTS } from "@/lib/cache-tags";
 import { formatDateLabel } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -25,20 +27,40 @@ export async function POST(req: NextRequest) {
   }
 
   const nowIso = new Date().toISOString();
-  const { error } = await supabase.from("fragments").insert({
-    date_label: (body.dateLabel || "").trim() || formatDateLabel(nowIso),
-    content,
-    source: "manual",
-    status: "published",
-    tag: (body.tag || "").trim() || null,
-    published_at: nowIso,
-  });
+  const { data, error } = await supabase
+    .from("fragments")
+    .insert({
+      date_label: (body.dateLabel || "").trim() || formatDateLabel(nowIso),
+      content,
+      source: "manual",
+      status: "published",
+      tag: (body.tag || "").trim() || null,
+      published_at: nowIso,
+    })
+    .select("id, date_label, content, source, status, tag, source_url, published_at")
+    .single();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true });
+  revalidateTag(CACHE_TAG_FRAGMENTS);
+  revalidatePath("/fragments");
+  return NextResponse.json({
+    ok: true,
+    fragment: data
+      ? {
+          id: data.id as string,
+          dateLabel: data.date_label as string,
+          content: data.content as string,
+          source: "manual" as const,
+          status: "published" as const,
+          tag: (data.tag as string | null) ?? null,
+          sourceUrl: (data.source_url as string | null) ?? null,
+          publishedAt: data.published_at as string,
+        }
+      : undefined,
+  });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -79,6 +101,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  revalidateTag(CACHE_TAG_FRAGMENTS);
+  revalidatePath("/fragments");
   return NextResponse.json({ ok: true });
 }
 
@@ -102,5 +126,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  revalidateTag(CACHE_TAG_FRAGMENTS);
+  revalidatePath("/fragments");
   return NextResponse.json({ ok: true });
 }

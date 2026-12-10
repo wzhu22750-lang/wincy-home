@@ -63,11 +63,20 @@ export async function isAdminAuthenticated(): Promise<boolean> {
   return verifyAdminSessionToken(token);
 }
 
+let adminClient: SupabaseClient | null = null;
+
 export function getAdminSupabase(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false },
-  });
+  if (!adminClient) {
+    adminClient = createClient(url, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
+  }
+  return adminClient;
 }

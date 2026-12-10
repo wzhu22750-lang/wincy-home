@@ -1,5 +1,7 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
+import { CACHE_TAG_PUBLIC_QA } from "@/lib/cache-tags";
 import { createReceiptToken } from "@/lib/receipt";
 import {
   parseReplyContent,
@@ -56,6 +58,9 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  revalidateTag(CACHE_TAG_PUBLIC_QA);
+  revalidatePath("/ask");
+
   return NextResponse.json({
     ok: true,
     isPublic,
@@ -85,5 +90,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  revalidateTag(CACHE_TAG_PUBLIC_QA);
+  revalidatePath("/ask");
   return NextResponse.json({ ok: true });
 }

@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import {
   RECEIPTS_UPDATED_EVENT,
   buildReceiptUrl,
+  fetchCachedReceipts,
+  getMemoryCachedReceipts,
   getSeenRepliesMap,
-  getStoredReceiptTokens,
-  saveReceiptToken,
-  syncReceiptTokens,
+  primeReceiptItem,
 } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
 
@@ -20,8 +20,15 @@ export function QuickNoteForm() {
   const [feedback, setFeedback] = useState("");
   const [justSentToken, setJustSentToken] = useState<string | null>(null);
   const [copiedJustSent, setCopiedJustSent] = useState(false);
-  const [totalCount, setTotalCount] = useState(0);
-  const [newReplyCount, setNewReplyCount] = useState(0);
+  const initialCached = getMemoryCachedReceipts();
+  const [totalCount, setTotalCount] = useState(() => initialCached?.length ?? 0);
+  const [newReplyCount, setNewReplyCount] = useState(() => {
+    if (!initialCached) return 0;
+    const seenMap = getSeenRepliesMap();
+    return initialCached.filter(
+      (item) => item.answeredAt && seenMap[item.receiptToken] !== item.answeredAt,
+    ).length;
+  });
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -30,44 +37,32 @@ export function QuickNoteForm() {
     };
   }, []);
 
-  const checkStoredReplies = useCallback(async () => {
-    const tokens = getStoredReceiptTokens();
-
-    try {
-      const res = await fetch("/api/messages/receipts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tokens }),
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const json = (await res.json()) as { items?: VisitorReceiptItem[] };
-      const items = Array.isArray(json.items) ? json.items : [];
-      syncReceiptTokens(items.map((item) => item.receiptToken));
-      const seenMap = getSeenRepliesMap();
-      let unread = 0;
-      for (const item of items) {
-        if (item.answeredAt && seenMap[item.receiptToken] !== item.answeredAt) {
-          unread += 1;
-        }
+  const checkStoredReplies = useCallback(async (force = false) => {
+    const items = await fetchCachedReceipts({ force });
+    const seenMap = getSeenRepliesMap();
+    let unread = 0;
+    for (const item of items) {
+      if (item.answeredAt && seenMap[item.receiptToken] !== item.answeredAt) {
+        unread += 1;
       }
-      setTotalCount(items.length);
-      setNewReplyCount(unread);
-    } catch {
-      // Ignore silent background receipt checks on home page.
     }
+    setTotalCount(items.length);
+    setNewReplyCount(unread);
   }, []);
 
   useEffect(() => {
-    void checkStoredReplies();
+    void checkStoredReplies(false);
     const handleUpdate = () => {
-      void checkStoredReplies();
+      void checkStoredReplies(false);
+    };
+    const handleStorage = () => {
+      void checkStoredReplies(true);
     };
     window.addEventListener(RECEIPTS_UPDATED_EVENT, handleUpdate);
-    window.addEventListener("storage", handleUpdate);
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener(RECEIPTS_UPDATED_EVENT, handleUpdate);
-      window.removeEventListener("storage", handleUpdate);
+      window.removeEventListener("storage", handleStorage);
     };
   }, [checkStoredReplies]);
 
@@ -125,7 +120,7 @@ export function QuickNoteForm() {
         return;
       }
 
-      saveReceiptToken(json.item.receiptToken);
+      primeReceiptItem(json.item);
       setContent("");
       setJustSentToken(json.item.receiptToken);
       setFeedback("已收到，谢谢你的字。");
@@ -168,6 +163,7 @@ export function QuickNoteForm() {
                 <span aria-hidden="true">·</span>
                 <Link
                   className="note-inline-link"
+                  prefetch={true}
                   href={`/ask?r=${encodeURIComponent(justSentToken)}`}
                 >
                   去提问箱等回信 →
@@ -176,11 +172,11 @@ export function QuickNoteForm() {
             ) : null}
           </div>
         ) : newReplyCount > 0 ? (
-          <Link className="note-inbox-link is-unread" href="/ask?tab=private">
+          <Link className="note-inbox-link is-unread" prefetch={true} href="/ask?tab=private">
             收到 {newReplyCount} 封新回信 · 点击查看 →
           </Link>
         ) : totalCount > 0 ? (
-          <Link className="note-inbox-link" href="/ask?tab=private">
+          <Link className="note-inbox-link" prefetch={true} href="/ask?tab=private">
             我的来信（{totalCount}） →
           </Link>
         ) : null}

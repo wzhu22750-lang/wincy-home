@@ -74,7 +74,7 @@ a:focus-visible {
 
 .view {
   width: 100%;
-  animation: fadeIn 0.25s ease-out;
+  animation: fadeIn 160ms ease-out;
 }
 
 @keyframes fadeIn {
@@ -371,6 +371,8 @@ a:focus-visible {
 .fragment-item {
   padding-bottom: 28px;
   border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
 }
 
 .fragment-item:last-child {
@@ -470,6 +472,8 @@ a:focus-visible {
 .qa-item {
   padding-top: 24px;
   border-top: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
 }
 
 .qa-q {
@@ -709,7 +713,7 @@ a:focus-visible {
 
 .underline-glider.is-animated {
   transition-property: transform, width, opacity;
-  transition-duration: 260ms;
+  transition-duration: 200ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -726,7 +730,7 @@ a:focus-visible {
 
 .tab-stage,
 .subtab-stage {
-  animation: stageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: stageEnter 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .collapsible-drawer {
@@ -889,7 +893,7 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  animation: stageEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: stageEnter 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editor-style-bar {
@@ -1117,6 +1121,17 @@ a:focus-visible {
   cursor: crosshair;
   touch-action: none;
   user-select: none;
+}
+
+.ink-pad-loading {
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* ---------- 站长后台（/admin） ---------- */

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { QuickNoteForm } from "@/components/QuickNoteForm";
 import { getSiteSettings } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function HomePage() {
   const settings = await getSiteSettings();
@@ -10,8 +10,19 @@ export default async function HomePage() {
   return (
     <section className="view" aria-label="Wincy 个人主页">
       <header className="header">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="avatar" src="/avatar.png" alt={settings.name} />
+        <picture>
+          <source srcSet="/avatar.webp" type="image/webp" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="avatar"
+            src="/avatar.png"
+            alt={settings.name}
+            width={375}
+            height={534}
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
         <div className="identity">
           <h1 className="site-name">{settings.name}</h1>
           <div className="meta-line">
@@ -41,7 +52,7 @@ export default async function HomePage() {
           </h2>
           <ul className="index-list">
             <li className="index-item">
-              <Link className="index-link" href="/fragments">
+              <Link className="index-link" prefetch={true} href="/fragments">
                 <span>碎碎念归档</span>
                 <span className="arrow" aria-hidden="true">
                   →
@@ -49,7 +60,7 @@ export default async function HomePage() {
               </Link>
             </li>
             <li className="index-item">
-              <Link className="index-link" href="/ask">
+              <Link className="index-link" prefetch={true} href="/ask">
                 <span>匿名提问箱</span>
                 <span className="arrow" aria-hidden="true">
                   →

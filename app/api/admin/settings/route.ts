@@ -1,5 +1,7 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
+import { CACHE_TAG_SETTINGS } from "@/lib/cache-tags";
 
 export const runtime = "nodejs";
 
@@ -32,6 +34,8 @@ export async function PUT(req: NextRequest) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+    revalidateTag(CACHE_TAG_SETTINGS);
+    revalidatePath("/");
     return NextResponse.json({ ok: true });
   }
 
@@ -56,5 +60,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  revalidateTag(CACHE_TAG_SETTINGS);
+  revalidatePath("/");
   return NextResponse.json({ ok: true });
 }

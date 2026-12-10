@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { AskForm } from "@/components/AskForm";
+import { VisitorInbox } from "@/components/VisitorInbox";
 import { getPublicQA } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +25,11 @@ export default async function AskPage() {
 
         <AskForm />
 
+        <Suspense fallback={null}>
+          <VisitorInbox />
+        </Suspense>
+
+        <h2 className="ask-section-label">公开问答</h2>
         <ul className="qa-list">
           {qaList.length === 0 ? (
             <li className="admin-empty">还没有公开的问答，欢迎留下第一条。</li>

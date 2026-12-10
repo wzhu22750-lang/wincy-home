@@ -117,6 +117,7 @@ create policy "fragments_admin_write"
   with check (auth.role() = 'authenticated');
 
 -- messages：匿名仅可提交未公开留言，公开仅可读已公开问答
+-- 私密回执（is_public = false 且有 answer 时）通过服务端 API 校验 HMAC-SHA256 回执码后由 service_role 按单条 id 返回，不放开匿名全表查询。
 drop policy if exists "messages_public_insert" on public.messages;
 create policy "messages_public_insert"
   on public.messages for insert

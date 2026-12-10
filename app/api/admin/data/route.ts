@@ -5,6 +5,7 @@ import {
   isAdminPasswordConfigured,
 } from "@/lib/admin-auth";
 import { DEFAULT_FRAGMENTS, DEFAULT_SETTINGS } from "@/lib/defaults";
+import { createReceiptToken } from "@/lib/receipt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,12 +81,19 @@ export async function GET() {
       }))
     : [];
 
+  const inbox = Array.isArray(inboxRes.data)
+    ? inboxRes.data.map((row) => ({
+        ...row,
+        receipt_token: createReceiptToken(row.id as string),
+      }))
+    : [];
+
   return NextResponse.json({
     authenticated: true,
     passwordConfigured,
     supabaseConfigured: true,
     settings,
     fragments,
-    inbox: Array.isArray(inboxRes.data) ? inboxRes.data : [],
+    inbox,
   });
 }

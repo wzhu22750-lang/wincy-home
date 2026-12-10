@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
+import { createReceiptToken } from "@/lib/receipt";
 
 export const runtime = "nodejs";
 
@@ -24,13 +25,14 @@ export async function PATCH(req: NextRequest) {
 
   const answerText = (body.answer || "").trim();
   const isPublic = Boolean(body.isPublic) && Boolean(answerText);
+  const answeredAt = answerText ? new Date().toISOString() : null;
 
   const { error } = await supabase
     .from("messages")
     .update({
       answer: answerText || null,
       is_public: isPublic,
-      answered_at: answerText ? new Date().toISOString() : null,
+      answered_at: answeredAt,
     })
     .eq("id", body.id);
 
@@ -38,7 +40,13 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, isPublic });
+  return NextResponse.json({
+    ok: true,
+    isPublic,
+    answer: answerText || null,
+    answeredAt,
+    receiptToken: createReceiptToken(body.id),
+  });
 }
 
 export async function DELETE(req: NextRequest) {

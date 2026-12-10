@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { buildReceiptUrl } from "@/lib/receipt-client";
 import { formatDateLabel } from "@/lib/supabase";
 import type { FragmentItem, InboxMessage, SiteSettings } from "@/lib/types";
 
@@ -312,17 +313,62 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: msg.id, answer: answerText, isPublic: wantPublic }),
       });
-      const json = (await res.json()) as { error?: string; isPublic?: boolean };
-      setInboxFeedback((prev) => ({
-        ...prev,
-        [msg.id]: res.ok
-          ? json.isPublic
-            ? "已保存并公开到匿名提问箱。"
-            : "已保存。"
-          : json.error || "保存失败。",
-      }));
+      const json = (await res.json()) as {
+        error?: string;
+        isPublic?: boolean;
+        answer?: string | null;
+        answeredAt?: string | null;
+        receiptToken?: string;
+      };
+      if (res.ok) {
+        const nextIsPublic = Boolean(json.isPublic);
+        const nextAnswer = json.answer ?? (answerText || null);
+        setInbox((prev) =>
+          prev.map((m) =>
+            m.id === msg.id
+              ? {
+                  ...m,
+                  answer: nextAnswer,
+                  is_public: nextIsPublic,
+                  answered_at: json.answeredAt ?? null,
+                  receipt_token: json.receiptToken || m.receipt_token,
+                }
+              : m,
+          ),
+        );
+        setDraftPublic((prev) => ({ ...prev, [msg.id]: nextIsPublic }));
+        setInboxFeedback((prev) => ({
+          ...prev,
+          [msg.id]: !nextAnswer
+            ? "已清空回复。"
+            : nextIsPublic
+              ? "已回复并公开到匿名提问箱（来信者也可在私密收件箱看到）。"
+              : "已发送私密回复（不公开展示，仅来信者本人可见）。",
+        }));
+      } else {
+        setInboxFeedback((prev) => ({
+          ...prev,
+          [msg.id]: json.error || "保存失败。",
+        }));
+      }
     } catch {
       setInboxFeedback((prev) => ({ ...prev, [msg.id]: "保存失败，请重试。" }));
+    }
+  }
+
+  async function handleCopyReceiptLink(msg: InboxMessage) {
+    if (!msg.receipt_token) return;
+    try {
+      await navigator.clipboard.writeText(buildReceiptUrl(msg.receipt_token));
+      setInboxFeedback((prev) => ({
+        ...prev,
+        [msg.id]: "已复制该来信的私密查看链接。",
+      }));
+    } catch {
+      setInboxFeedback((prev) => ({
+        ...prev,
+        [msg.id]: "复制失败，请检查浏览器剪贴板权限。",
+      }));
     }
   }
 
@@ -680,66 +726,98 @@ export default function AdminPage() {
             {activeTab === "inbox" && (
               <div className="admin-tab-panel">
                 <p className="ask-intro" style={{ marginBottom: 4 }}>
-                  首页底部的留字和匿名提问箱的来信都会出现在这里。填写回复并勾选“公开”后会展示在匿名提问箱页面。
+                  首页底部的留字和匿名提问箱的来信都会出现在这里。你可以选择「私密回复」（不公开展示，仅来信者本人可通过本机收件箱或私密链接看到），或「公开回复」并展示在匿名提问箱。
                 </p>
                 <ul className="admin-list">
                   {inbox.length === 0 ? (
                     <li className="admin-empty">收件箱还是空的。</li>
                   ) : (
-                    inbox.map((msg) => (
-                      <li key={msg.id} className="admin-list-item">
-                        <div className="admin-item-head">
-                          <span>
-                            {formatDateLabel(msg.created_at)} ·{" "}
-                            {msg.source === "ask" ? "提问箱" : "首页留字"}
-                          </span>
-                          <button
-                            type="button"
-                            className="admin-btn-ghost"
-                            onClick={() => handleDeleteMessage(msg.id)}
-                          >
-                            删除
-                          </button>
-                        </div>
-                        <p className="fragment-text">{msg.content}</p>
-                        <textarea
-                          className="ask-textarea"
-                          rows={2}
-                          value={draftAnswers[msg.id] || ""}
-                          onChange={(e) =>
-                            setDraftAnswers((prev) => ({ ...prev, [msg.id]: e.target.value }))
-                          }
-                          placeholder="写下回复（留空则仅私密保存）……"
-                        />
-                        <div className="admin-row">
-                          <label className="admin-checkbox">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(draftPublic[msg.id])}
-                              onChange={(e) =>
-                                setDraftPublic((prev) => ({
-                                  ...prev,
-                                  [msg.id]: e.target.checked,
-                                }))
-                              }
-                            />
-                            <span>公开到匿名提问箱</span>
-                          </label>
-                          <button
-                            type="button"
-                            className="admin-btn"
-                            onClick={() => handleSaveReply(msg)}
-                          >
-                            保存回复
-                          </button>
-                        </div>
-                        {inboxFeedback[msg.id] ? (
-                          <p className="note-feedback" style={{ margin: 0 }}>
-                            {inboxFeedback[msg.id]}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))
+                    inbox.map((msg) => {
+                      const wantPublic = Boolean(draftPublic[msg.id]);
+                      const hasDraftText = Boolean((draftAnswers[msg.id] || "").trim());
+                      const statusText = msg.answer
+                        ? msg.is_public
+                          ? "已公开回复"
+                          : "已私密回复"
+                        : "待回复";
+
+                      return (
+                        <li key={msg.id} className="admin-list-item">
+                          <div className="admin-item-head">
+                            <span>
+                              {formatDateLabel(msg.created_at)} ·{" "}
+                              {msg.source === "ask" ? "提问箱" : "首页留字"} · {statusText}
+                            </span>
+                            <div className="admin-actions-inline">
+                              {msg.receipt_token ? (
+                                <button
+                                  type="button"
+                                  className="admin-btn-ghost"
+                                  onClick={() => handleCopyReceiptLink(msg)}
+                                >
+                                  复制回信链接
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                className="admin-btn-ghost"
+                                onClick={() => handleDeleteMessage(msg.id)}
+                              >
+                                删除
+                              </button>
+                            </div>
+                          </div>
+                          <p className="fragment-text">{msg.content}</p>
+                          <textarea
+                            className="ask-textarea"
+                            rows={2}
+                            value={draftAnswers[msg.id] || ""}
+                            onChange={(e) =>
+                              setDraftAnswers((prev) => ({ ...prev, [msg.id]: e.target.value }))
+                            }
+                            placeholder="写下给对方的回复（默认私密回复，仅来信者可见）……"
+                          />
+                          <div className="admin-row">
+                            <div className="reply-mode-group" role="group" aria-label="回复可见性">
+                              <button
+                                type="button"
+                                className={`reply-mode-btn ${!wantPublic ? "is-active" : ""}`}
+                                onClick={() =>
+                                  setDraftPublic((prev) => ({ ...prev, [msg.id]: false }))
+                                }
+                              >
+                                私密回复 · 仅对方可见
+                              </button>
+                              <button
+                                type="button"
+                                className={`reply-mode-btn ${wantPublic ? "is-active" : ""}`}
+                                onClick={() =>
+                                  setDraftPublic((prev) => ({ ...prev, [msg.id]: true }))
+                                }
+                              >
+                                公开回复 · 同步提问箱
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              className="admin-btn"
+                              onClick={() => handleSaveReply(msg)}
+                            >
+                              {!hasDraftText && msg.answer
+                                ? "清空回复"
+                                : wantPublic
+                                  ? "回复并公开"
+                                  : "发送私密回复"}
+                            </button>
+                          </div>
+                          {inboxFeedback[msg.id] ? (
+                            <p className="note-feedback" style={{ margin: 0 }}>
+                              {inboxFeedback[msg.id]}
+                            </p>
+                          ) : null}
+                        </li>
+                      );
+                    })
                   )}
                 </ul>
               </div>

@@ -34,4 +34,17 @@ export interface InboxMessage {
   is_public: boolean;
   answered_at: string | null;
   created_at: string;
+  receipt_token?: string;
+}
+
+export interface VisitorReceiptItem {
+  receiptToken: string;
+  content: string;
+  source: "home" | "ask";
+  answer: string | null;
+  isPublic: boolean;
+  answeredAt: string | null;
+  createdAt: string;
+  dateLabel: string;
+  answeredDateLabel: string | null;
 }

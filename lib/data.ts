@@ -1,4 +1,5 @@
 import { DEFAULT_FRAGMENTS, DEFAULT_QA, DEFAULT_SETTINGS } from "./defaults";
+import { parseReplyContent } from "./reply-format";
 import { formatDateLabel, getServerSupabase } from "./supabase";
 import type { FragmentItem, PublicQAItem, SiteSettings } from "./types";
 
@@ -71,7 +72,7 @@ export async function getPublicQA(): Promise<PublicQAItem[]> {
   if (error || !data) return DEFAULT_QA;
 
   return data
-    .filter((row) => typeof row.answer === "string" && row.answer.trim().length > 0)
+    .filter((row) => parseReplyContent(row.answer as string | null).hasContent)
     .map((row) => ({
       id: row.id as string,
       dateLabel: formatDateLabel((row.answered_at as string) || (row.created_at as string)),

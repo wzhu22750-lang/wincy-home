@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AskForm } from "@/components/AskForm";
+import { ReplyContent } from "@/components/ReplyContent";
 import { VisitorInbox } from "@/components/VisitorInbox";
 import { getPublicQA } from "@/lib/data";
 
@@ -37,7 +38,7 @@ export default async function AskPage() {
             qaList.map((item) => (
               <li key={item.id} className="qa-item">
                 <p className="qa-q">问：{item.question}</p>
-                <p className="qa-a">{item.answer}</p>
+                <ReplyContent answer={item.answer} />
                 <span className="qa-meta">{item.dateLabel}</span>
               </li>
             ))

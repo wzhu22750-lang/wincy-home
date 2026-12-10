@@ -8,6 +8,7 @@ import {
   serializeCookieReceiptTokens,
   verifyReceiptToken,
 } from "@/lib/receipt";
+import { parseReplyContent } from "@/lib/reply-format";
 import { formatDateLabel } from "@/lib/supabase";
 import type { VisitorReceiptItem } from "@/lib/types";
 
@@ -104,8 +105,8 @@ export async function POST(req: NextRequest) {
   }
 
   const items: VisitorReceiptItem[] = (data || []).map((row) => {
-    const answer =
-      typeof row.answer === "string" && row.answer.trim().length > 0 ? row.answer : null;
+    const rawAnswer = typeof row.answer === "string" ? row.answer : null;
+    const answer = parseReplyContent(rawAnswer).hasContent ? rawAnswer : null;
     const answeredAt = answer ? ((row.answered_at as string | null) ?? null) : null;
     const createdAt = row.created_at as string;
 

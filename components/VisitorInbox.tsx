@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ReplyContent } from "@/components/ReplyContent";
 import {
   RECEIPTS_UPDATED_EVENT,
   buildReceiptUrl,
@@ -212,7 +213,7 @@ export function VisitorInbox() {
 
               {item.answer ? (
                 <div className="private-reply-body">
-                  <p className="qa-a">{item.answer}</p>
+                  <ReplyContent answer={item.answer} />
                 </div>
               ) : (
                 <p className="private-reply-waiting">站长收到啦，回信后会出现在这里。</p>

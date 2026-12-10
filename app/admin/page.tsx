@@ -1,12 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { HandwritingPad } from "@/components/HandwritingPad";
 import { buildReceiptUrl } from "@/lib/receipt-client";
+import {
+  parseReplyContent,
+  type ReplyFontStyle,
+  type ReplyInkData,
+} from "@/lib/reply-format";
 import { formatDateLabel } from "@/lib/supabase";
 import type { FragmentItem, InboxMessage, SiteSettings } from "@/lib/types";
 
 type AdminTab = "profile" | "fragments" | "inbox";
+type ReplyInputMode = "serif" | "hand" | "draw";
 
 interface AdminDataResponse {
   authenticated: boolean;
@@ -54,8 +67,19 @@ export default function AdminPage() {
   // 收件箱
   const [inbox, setInbox] = useState<InboxMessage[]>([]);
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
+  const [draftFonts, setDraftFonts] = useState<Record<string, ReplyFontStyle>>({});
+  const [draftInks, setDraftInks] = useState<Record<string, ReplyInkData | null>>({});
+  const [replyInputMode, setReplyInputMode] = useState<Record<string, ReplyInputMode>>({});
   const [draftPublic, setDraftPublic] = useState<Record<string, boolean>>({});
   const [inboxFeedback, setInboxFeedback] = useState<Record<string, string>>({});
+
+  // 硬笔字体实验室
+  const [fontLabOpen, setFontLabOpen] = useState(false);
+  const [customFontName, setCustomFontName] = useState("");
+  const [customFontFeedback, setCustomFontFeedback] = useState("");
+  const [fontSampleText, setFontSampleText] = useState(
+    "別讓我飛，將我溫柔豢養。今晚北京的风很轻，祝你早安。",
+  );
 
   const loadAdminData = useCallback(async () => {
     try {
@@ -86,12 +110,22 @@ export default function AdminPage() {
         if (Array.isArray(data.inbox)) {
           setInbox(data.inbox);
           const ans: Record<string, string> = {};
+          const fonts: Record<string, ReplyFontStyle> = {};
+          const inks: Record<string, ReplyInkData | null> = {};
+          const modes: Record<string, ReplyInputMode> = {};
           const pub: Record<string, boolean> = {};
           for (const m of data.inbox) {
-            ans[m.id] = m.answer || "";
+            const parsed = parseReplyContent(m.answer);
+            ans[m.id] = parsed.text;
+            fonts[m.id] = parsed.font;
+            inks[m.id] = parsed.ink;
+            modes[m.id] = parsed.ink ? "draw" : parsed.font === "hand" ? "hand" : "serif";
             pub[m.id] = Boolean(m.is_public);
           }
           setDraftAnswers(ans);
+          setDraftFonts(fonts);
+          setDraftInks(inks);
+          setReplyInputMode(modes);
           setDraftPublic(pub);
         }
       }
@@ -297,12 +331,35 @@ export default function AdminPage() {
     }
   }
 
+  async function handleLoadCustomFont(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCustomFontFeedback("正在载入字体预览……");
+    try {
+      const buffer = await file.arrayBuffer();
+      const face = new FontFace("WincyCustomHand", buffer);
+      await face.load();
+      document.fonts.add(face);
+      setCustomFontName(file.name);
+      setCustomFontFeedback(
+        "已在本浏览器实时加载该字体！下方「硬笔体打字」会立刻用你的字体显示；若满意，重命名为 wincy-hand.woff2 放进 public/fonts/ 即可全站永久生效。",
+      );
+    } catch {
+      setCustomFontFeedback("字体文件读取失败，请确认是有效的 .ttf / .otf / .woff / .woff2 文件。");
+    }
+  }
+
   async function handleSaveReply(msg: InboxMessage) {
     const answerText = (draftAnswers[msg.id] || "").trim();
+    const mode = replyInputMode[msg.id] || "serif";
+    const activeFont: ReplyFontStyle =
+      mode === "hand" ? "hand" : mode === "serif" ? "serif" : draftFonts[msg.id] || "serif";
+    const inkData = mode === "draw" ? (draftInks[msg.id] ?? null) : null;
+    const hasReplyContent = Boolean(answerText || (inkData && inkData.paths.length > 0));
     const wantPublic = Boolean(draftPublic[msg.id]);
 
-    if (wantPublic && !answerText) {
-      setInboxFeedback((prev) => ({ ...prev, [msg.id]: "公开展示前请先写下回复。" }));
+    if (wantPublic && !hasReplyContent) {
+      setInboxFeedback((prev) => ({ ...prev, [msg.id]: "公开展示前请先写下或手写回复。" }));
       return;
     }
 
@@ -311,7 +368,13 @@ export default function AdminPage() {
       const res = await fetch("/api/admin/messages", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: msg.id, answer: answerText, isPublic: wantPublic }),
+        body: JSON.stringify({
+          id: msg.id,
+          answer: answerText,
+          font: activeFont,
+          ink: inkData,
+          isPublic: wantPublic,
+        }),
       });
       const json = (await res.json()) as {
         error?: string;
@@ -322,7 +385,7 @@ export default function AdminPage() {
       };
       if (res.ok) {
         const nextIsPublic = Boolean(json.isPublic);
-        const nextAnswer = json.answer ?? (answerText || null);
+        const nextAnswer = json.answer ?? null;
         setInbox((prev) =>
           prev.map((m) =>
             m.id === msg.id
@@ -384,7 +447,7 @@ export default function AdminPage() {
 
   const draftFragments = fragments.filter((f) => f.status === "draft");
   const publishedFragments = fragments.filter((f) => f.status !== "draft");
-  const unreadCount = inbox.filter((m) => !m.answer).length;
+  const unreadCount = inbox.filter((m) => !parseReplyContent(m.answer).hasContent).length;
 
   return (
     <section className="view" aria-label="站长后台">
@@ -726,16 +789,68 @@ export default function AdminPage() {
             {activeTab === "inbox" && (
               <div className="admin-tab-panel">
                 <p className="ask-intro" style={{ marginBottom: 4 }}>
-                  首页底部的留字和匿名提问箱的来信都会出现在这里。你可以选择「私密回复」（不公开展示，仅来信者本人可通过本机收件箱或私密链接看到），或「公开回复」并展示在匿名提问箱。
+                  首页底部的留字和匿名提问箱的来信都会出现在这里。你可以选择「宋体打字」「硬笔体打字」或「手写板亲笔写」，并决定是仅对方可见的私密回复还是公开到提问箱。
                 </p>
+
+                <div className="font-lab-box">
+                  <div className="font-lab-head">
+                    <span className="admin-box-title">
+                      硬笔字体实验室{customFontName ? ` · 当前试打：${customFontName}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="admin-btn-ghost"
+                      onClick={() => setFontLabOpen((prev) => !prev)}
+                    >
+                      {fontLabOpen ? "收起" : "展开试打自己的字库"}
+                    </button>
+                  </div>
+                  {fontLabOpen ? (
+                    <>
+                      <p className="font-lab-desc">
+                        想把自己的硬笔字变成打字字体：可用「手迹造字 / 字由造字 / Calligraphr」导出 <code>.ttf</code> 或 <code>.woff2</code>。先点下方选择字体文件即可实时试打；满意后重命名为 <code>wincy-hand.woff2</code> 放进 <code>public/fonts/</code> 就能全站生效。
+                      </p>
+                      <div className="admin-actions-inline">
+                        <label className="font-lab-file-label">
+                          <span>选择本地字体文件（.ttf / .otf / .woff2）</span>
+                          <input
+                            className="font-lab-file-input"
+                            type="file"
+                            accept=".ttf,.otf,.woff,.woff2"
+                            onChange={(e) => void handleLoadCustomFont(e)}
+                          />
+                        </label>
+                      </div>
+                      <input
+                        className="font-lab-preview is-hand-font"
+                        type="text"
+                        value={fontSampleText}
+                        onChange={(e) => setFontSampleText(e.target.value)}
+                        aria-label="硬笔字体实时预览输入框"
+                      />
+                      {customFontFeedback ? (
+                        <p className="note-feedback" style={{ margin: 0 }}>
+                          {customFontFeedback}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+
                 <ul className="admin-list">
                   {inbox.length === 0 ? (
                     <li className="admin-empty">收件箱还是空的。</li>
                   ) : (
                     inbox.map((msg) => {
                       const wantPublic = Boolean(draftPublic[msg.id]);
-                      const hasDraftText = Boolean((draftAnswers[msg.id] || "").trim());
-                      const statusText = msg.answer
+                      const mode = replyInputMode[msg.id] || "serif";
+                      const answerText = (draftAnswers[msg.id] || "").trim();
+                      const currentInk = draftInks[msg.id] ?? null;
+                      const hasExistingReply = parseReplyContent(msg.answer).hasContent;
+                      const hasDraftReply = Boolean(
+                        answerText || (mode === "draw" && currentInk && currentInk.paths.length > 0),
+                      );
+                      const statusText = hasExistingReply
                         ? msg.is_public
                           ? "已公开回复"
                           : "已私密回复"
@@ -768,15 +883,68 @@ export default function AdminPage() {
                             </div>
                           </div>
                           <p className="fragment-text">{msg.content}</p>
-                          <textarea
-                            className="ask-textarea"
-                            rows={2}
-                            value={draftAnswers[msg.id] || ""}
-                            onChange={(e) =>
-                              setDraftAnswers((prev) => ({ ...prev, [msg.id]: e.target.value }))
-                            }
-                            placeholder="写下给对方的回复（默认私密回复，仅来信者可见）……"
-                          />
+
+                          <div className="reply-style-bar" role="group" aria-label="回复方式">
+                            {(
+                              [
+                                ["serif", "宋体打字"],
+                                ["hand", "硬笔体打字"],
+                                ["draw", "手写板亲笔写"],
+                              ] as const
+                            ).map(([key, label]) => (
+                              <button
+                                key={key}
+                                type="button"
+                                className={`ink-tool-btn ${mode === key ? "is-active" : ""}`}
+                                onClick={() => {
+                                  setReplyInputMode((prev) => ({ ...prev, [msg.id]: key }));
+                                  if (key === "serif" || key === "hand") {
+                                    setDraftFonts((prev) => ({ ...prev, [msg.id]: key }));
+                                  }
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {mode === "draw" ? (
+                            <>
+                              <HandwritingPad
+                                value={currentInk}
+                                onChange={(nextInk) =>
+                                  setDraftInks((prev) => ({ ...prev, [msg.id]: nextInk }))
+                                }
+                              />
+                              <input
+                                className="field-input"
+                                type="text"
+                                value={draftAnswers[msg.id] || ""}
+                                onChange={(e) =>
+                                  setDraftAnswers((prev) => ({
+                                    ...prev,
+                                    [msg.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="附加一句文字说明（选填）……"
+                              />
+                            </>
+                          ) : (
+                            <textarea
+                              className={`ask-textarea ${mode === "hand" ? "is-hand-font" : ""}`}
+                              rows={2}
+                              value={draftAnswers[msg.id] || ""}
+                              onChange={(e) =>
+                                setDraftAnswers((prev) => ({ ...prev, [msg.id]: e.target.value }))
+                              }
+                              placeholder={
+                                mode === "hand"
+                                  ? "用硬笔手写字体写下回复（默认私密回复）……"
+                                  : "写下给对方的回复（默认私密回复，仅来信者可见）……"
+                              }
+                            />
+                          )}
+
                           <div className="admin-row">
                             <div className="reply-mode-group" role="group" aria-label="回复可见性">
                               <button
@@ -803,7 +971,7 @@ export default function AdminPage() {
                               className="admin-btn"
                               onClick={() => handleSaveReply(msg)}
                             >
-                              {!hasDraftText && msg.answer
+                              {!hasDraftReply && hasExistingReply
                                 ? "清空回复"
                                 : wantPublic
                                   ? "回复并公开"

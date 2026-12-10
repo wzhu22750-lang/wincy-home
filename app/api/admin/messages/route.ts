@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
 import { createReceiptToken } from "@/lib/receipt";
+import {
+  parseReplyContent,
+  serializeReplyContent,
+  type ReplyFontStyle,
+  type ReplyInkData,
+} from "@/lib/reply-format";
 
 export const runtime = "nodejs";
 
@@ -17,20 +23,30 @@ export async function PATCH(req: NextRequest) {
   const body = (await req.json()) as {
     id?: string;
     answer?: string;
+    font?: ReplyFontStyle;
+    ink?: ReplyInkData | null;
     isPublic?: boolean;
   };
   if (!body.id) {
     return NextResponse.json({ error: "缺少 id" }, { status: 400 });
   }
 
-  const answerText = (body.answer || "").trim();
-  const isPublic = Boolean(body.isPublic) && Boolean(answerText);
-  const answeredAt = answerText ? new Date().toISOString() : null;
+  const hasStructuredFields = "font" in body || "ink" in body;
+  const serializedAnswer = hasStructuredFields
+    ? serializeReplyContent({
+        text: body.answer,
+        font: body.font,
+        ink: body.ink,
+      })
+    : serializeReplyContent(parseReplyContent(body.answer));
+
+  const isPublic = Boolean(body.isPublic) && Boolean(serializedAnswer);
+  const answeredAt = serializedAnswer ? new Date().toISOString() : null;
 
   const { error } = await supabase
     .from("messages")
     .update({
-      answer: answerText || null,
+      answer: serializedAnswer,
       is_public: isPublic,
       answered_at: answeredAt,
     })
@@ -43,7 +59,7 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     isPublic,
-    answer: answerText || null,
+    answer: serializedAnswer,
     answeredAt,
     receiptToken: createReceiptToken(body.id),
   });

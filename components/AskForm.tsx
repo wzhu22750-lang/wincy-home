@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { buildReceiptUrl, saveReceiptToken } from "@/lib/receipt-client";
+import { buildReceiptUrl, notifyLetterSent, saveReceiptToken } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
 
 const LOCAL_STORAGE_KEY = "wincy_anonymous_inbox_v1";
@@ -77,9 +77,10 @@ export function AskForm() {
       }
 
       saveReceiptToken(json.item.receiptToken);
+      notifyLetterSent();
       setContent("");
       setJustSentToken(json.item.receiptToken);
-      setFeedback("已寄出，回信后打开这里就能看到。");
+      setFeedback("已寄出，可在下方「私密回信」查看回信。");
     } catch {
       setFeedback("刚刚没寄出去，稍后再试一次。");
     } finally {

@@ -6,11 +6,13 @@
 :root {
   --bg: #ffffff;
   --ink: #111111;
-  --ink-soft: #4a4a4a;
-  --muted: #787878;
-  --faint: #a3a3a3;
-  --line: #e5e5e5;
-  --line-strong: #c8c8c8;
+  --ink-soft: #383838;
+  --muted: #5c5c5c;
+  --faint: #757575;
+  --line: #dcdcdc;
+  --line-strong: #b5b5b5;
+  --surface: #f7f7f7;
+  --surface-bar: #efefef;
   --font-serif: "Noto Serif SC", "EB Garamond", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --font-hand: "WincyCustomHand", "Caveat", "Long Cang", "Kaiti SC", "STKaiti", cursive;
 }
@@ -581,6 +583,7 @@ body {
   font-size: 12px;
   color: var(--faint);
   letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
 }
 
 .private-reply-body {
@@ -595,34 +598,62 @@ body {
   letter-spacing: 0.02em;
 }
 
-/* 后台回复可见性模式切换 */
-.reply-mode-group {
+/* 提问箱：公开回信 / 私密回信 双栏切换 */
+.ask-tabs {
   display: flex;
+  align-items: baseline;
+  gap: 24px;
   flex-wrap: wrap;
-  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
 }
 
-.reply-mode-btn {
-  border: 1px solid var(--line-strong);
+.ask-tab {
+  border: 0;
   background: transparent;
-  color: var(--ink-soft);
   font-family: inherit;
-  font-size: 12.5px;
-  letter-spacing: 0.03em;
-  padding: 5px 12px;
+  font-size: 14px;
+  color: var(--muted);
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  padding: 0 0 11px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  transition-property: color, border-color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
 }
 
-.reply-mode-btn:hover {
-  border-color: var(--ink);
+.ask-tab:hover {
   color: var(--ink);
 }
 
-.reply-mode-btn.is-active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #ffffff;
+.ask-tab.is-active {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--ink);
+}
+
+.private-empty-note {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.private-empty-note p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.private-public-pointer {
+  margin-top: 18px;
 }
 
 /* 硬笔打字字体与手写矢量墨迹展示 */
@@ -650,16 +681,246 @@ body {
   height: auto;
 }
 
-/* 后台回复输入方式切换与字体实验室 */
-.reply-style-bar {
+/* 后台收件箱：分类导航与卡片层级 */
+.inbox-subnav {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
 }
 
+.inbox-subtabs {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.inbox-subtab {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 0 8px;
+  margin-bottom: -11px;
+  border-bottom: 2px solid transparent;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  transition-property: color, border-color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+}
+
+.inbox-subtab:hover {
+  color: var(--ink);
+}
+
+.inbox-subtab.is-active {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--ink);
+}
+
+.inbox-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inbox-card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inbox-card {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition-property: border-color, background-color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+}
+
+.inbox-card.is-editing {
+  border-color: var(--line-strong);
+}
+
+.inbox-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inbox-card-meta {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-question {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--ink);
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+
+.inbox-reply-preview {
+  border-left: 2px solid var(--ink);
+  padding: 2px 0 2px 14px;
+}
+
+.inbox-editor {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor-style-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.editor-style-tabs {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.editor-style-tab {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 0 8px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  letter-spacing: 0.03em;
+  transition-property: color, border-color;
+  transition-duration: 0.16s;
+  transition-timing-function: ease-out;
+}
+
+.editor-style-tab:hover {
+  color: var(--ink);
+}
+
+.editor-style-tab.is-active {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--ink);
+}
+
+.editor-draw-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.editor-textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  outline: 0;
+  background: var(--bg);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--ink);
+  padding: 10px 12px;
+  transition-property: border-color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+}
+
+.editor-textarea.is-hand-font {
+  font-family: var(--font-hand);
+  font-size: 20px;
+  line-height: 1.75;
+}
+
+.editor-textarea::placeholder {
+  color: var(--faint);
+}
+
+.editor-textarea:focus {
+  border-color: var(--ink);
+}
+
+.editor-caption-input {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  outline: 0;
+  background: var(--bg);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  padding: 8px 12px;
+  transition-property: border-color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+}
+
+.editor-caption-input::placeholder {
+  color: var(--faint);
+}
+
+.editor-caption-input:focus {
+  border-color: var(--ink);
+}
+
+.editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.editor-hint {
+  font-size: 12px;
+  color: var(--faint);
+  letter-spacing: 0.03em;
+}
+
+/* 后台字体实验室 */
 .font-lab-box {
   border: 1px solid var(--line);
+  background: var(--surface);
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
@@ -679,6 +940,7 @@ body {
   font-size: 13px;
   line-height: 1.75;
   color: var(--ink-soft);
+  text-wrap: pretty;
 }
 
 .font-lab-file-label {
@@ -686,11 +948,14 @@ body {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--line-strong);
-  padding: 5px 12px;
+  background: var(--bg);
+  padding: 6px 14px;
   font-size: 12.5px;
   color: var(--ink);
   cursor: pointer;
-  transition: border-color 0.2s ease;
+  transition-property: border-color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
 }
 
 .font-lab-file-label:hover {
@@ -706,78 +971,95 @@ body {
 
 .font-lab-preview {
   width: 100%;
-  border: 0;
-  border-bottom: 1px solid var(--line-strong);
+  border: 1px solid var(--line-strong);
   outline: 0;
-  background: transparent;
-  padding: 6px 0;
+  background: var(--bg);
+  padding: 8px 12px;
   color: var(--ink);
 }
 
 .font-lab-preview:focus {
-  border-bottom-color: var(--ink);
+  border-color: var(--ink);
 }
 
-/* 后台硬笔手写画板 */
-.ink-pad-wrap {
+/* 后台硬笔手写信纸画板（整合工具条与白色纸面） */
+.ink-pad-sheet {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
-.ink-pad-toolbar {
+.ink-pad-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  padding: 7px 12px;
+  background: var(--surface-bar);
+  border-bottom: 1px solid var(--line);
 }
 
 .ink-pad-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.ink-tool-btn {
-  border: 1px solid var(--line-strong);
+.ink-pad-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.ink-divider {
+  font-size: 11.5px;
+  color: var(--line-strong);
+  user-select: none;
+}
+
+.ink-text-opt,
+.ink-text-action {
+  border: 0;
   background: transparent;
-  color: var(--ink-soft);
   font-family: inherit;
   font-size: 12px;
-  padding: 3px 10px;
+  color: var(--muted);
+  padding: 2px 1px;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid transparent;
+  transition-property: color, border-color, opacity;
+  transition-duration: 0.16s;
+  transition-timing-function: ease-out;
 }
 
-.ink-tool-btn:hover {
-  border-color: var(--ink);
+.ink-text-opt:hover,
+.ink-text-action:hover {
   color: var(--ink);
 }
 
-.ink-tool-btn.is-active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #ffffff;
+.ink-text-opt.is-active {
+  color: var(--ink);
+  font-weight: 500;
+  border-bottom-color: var(--ink);
+}
+
+.ink-text-action:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .ink-pad-surface {
   display: block;
   width: 100%;
-  border: 1px solid var(--line-strong);
   background: var(--bg);
   color: var(--ink);
   cursor: crosshair;
   touch-action: none;
   user-select: none;
-}
-
-.ink-pad-hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--faint);
-  letter-spacing: 0.03em;
 }
 
 /* ---------- 站长后台（/admin） ---------- */
@@ -955,6 +1237,25 @@ body {
   cursor: default;
 }
 
+.admin-btn-outline-strong {
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  padding: 7px 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition-property: background-color, color;
+  transition-duration: 0.18s;
+  transition-timing-function: ease-out;
+}
+
+.admin-btn-outline-strong:hover {
+  background: var(--surface);
+}
+
 .admin-list {
   list-style: none;
   margin: 12px 0 0;
@@ -1095,7 +1396,17 @@ body {
     align-items: flex-start;
   }
 
-  .visitor-letter-item {
+  .visitor-letter-item,
+  .inbox-card {
     padding: 16px;
+  }
+
+  .inbox-editor {
+    padding: 12px;
+  }
+
+  .editor-footer {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

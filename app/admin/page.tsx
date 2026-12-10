@@ -4,11 +4,13 @@ import Link from "next/link";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from "react";
 import { HandwritingPad } from "@/components/HandwritingPad";
+import { ReplyContent } from "@/components/ReplyContent";
 import { buildReceiptUrl } from "@/lib/receipt-client";
 import {
   parseReplyContent,
@@ -19,6 +21,7 @@ import { formatDateLabel } from "@/lib/supabase";
 import type { FragmentItem, InboxMessage, SiteSettings } from "@/lib/types";
 
 type AdminTab = "profile" | "fragments" | "inbox";
+type InboxCategory = "pending" | "private" | "public";
 type ReplyInputMode = "serif" | "hand" | "draw";
 
 interface AdminDataResponse {
@@ -66,12 +69,16 @@ export default function AdminPage() {
 
   // 收件箱
   const [inbox, setInbox] = useState<InboxMessage[]>([]);
+  const [inboxCategory, setInboxCategory] = useState<InboxCategory>("pending");
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
+  const [captionOpen, setCaptionOpen] = useState<Record<string, boolean>>({});
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
   const [draftFonts, setDraftFonts] = useState<Record<string, ReplyFontStyle>>({});
   const [draftInks, setDraftInks] = useState<Record<string, ReplyInkData | null>>({});
   const [replyInputMode, setReplyInputMode] = useState<Record<string, ReplyInputMode>>({});
-  const [draftPublic, setDraftPublic] = useState<Record<string, boolean>>({});
   const [inboxFeedback, setInboxFeedback] = useState<Record<string, string>>({});
+  const [inboxBanner, setInboxBanner] = useState("");
+  const didInitInboxCatRef = useRef(false);
 
   // 硬笔字体实验室
   const [fontLabOpen, setFontLabOpen] = useState(false);
@@ -113,20 +120,32 @@ export default function AdminPage() {
           const fonts: Record<string, ReplyFontStyle> = {};
           const inks: Record<string, ReplyInkData | null> = {};
           const modes: Record<string, ReplyInputMode> = {};
-          const pub: Record<string, boolean> = {};
+          const captions: Record<string, boolean> = {};
+          let pendingCount = 0;
+          let privateCount = 0;
+
           for (const m of data.inbox) {
             const parsed = parseReplyContent(m.answer);
             ans[m.id] = parsed.text;
             fonts[m.id] = parsed.font;
             inks[m.id] = parsed.ink;
             modes[m.id] = parsed.ink ? "draw" : parsed.font === "hand" ? "hand" : "serif";
-            pub[m.id] = Boolean(m.is_public);
+            captions[m.id] = Boolean(parsed.ink && parsed.text);
+            if (!parsed.hasContent) pendingCount += 1;
+            else if (!m.is_public) privateCount += 1;
           }
           setDraftAnswers(ans);
           setDraftFonts(fonts);
           setDraftInks(inks);
           setReplyInputMode(modes);
-          setDraftPublic(pub);
+          setCaptionOpen(captions);
+
+          if (!didInitInboxCatRef.current) {
+            didInitInboxCatRef.current = true;
+            setInboxCategory(
+              pendingCount > 0 ? "pending" : privateCount > 0 ? "private" : "public",
+            );
+          }
         }
       }
     } finally {
@@ -349,17 +368,35 @@ export default function AdminPage() {
     }
   }
 
-  async function handleSaveReply(msg: InboxMessage) {
-    const answerText = (draftAnswers[msg.id] || "").trim();
-    const mode = replyInputMode[msg.id] || "serif";
-    const activeFont: ReplyFontStyle =
-      mode === "hand" ? "hand" : mode === "serif" ? "serif" : draftFonts[msg.id] || "serif";
-    const inkData = mode === "draw" ? (draftInks[msg.id] ?? null) : null;
-    const hasReplyContent = Boolean(answerText || (inkData && inkData.paths.length > 0));
-    const wantPublic = Boolean(draftPublic[msg.id]);
+  function handleCancelEdit(msg: InboxMessage) {
+    const parsed = parseReplyContent(msg.answer);
+    setDraftAnswers((prev) => ({ ...prev, [msg.id]: parsed.text }));
+    setDraftFonts((prev) => ({ ...prev, [msg.id]: parsed.font }));
+    setDraftInks((prev) => ({ ...prev, [msg.id]: parsed.ink }));
+    setReplyInputMode((prev) => ({
+      ...prev,
+      [msg.id]: parsed.ink ? "draw" : parsed.font === "hand" ? "hand" : "serif",
+    }));
+    setCaptionOpen((prev) => ({ ...prev, [msg.id]: Boolean(parsed.ink && parsed.text) }));
+    setInboxFeedback((prev) => ({ ...prev, [msg.id]: "" }));
+    setEditingMsgId(null);
+  }
 
-    if (wantPublic && !hasReplyContent) {
-      setInboxFeedback((prev) => ({ ...prev, [msg.id]: "公开展示前请先写下或手写回复。" }));
+  async function handleSaveReply(msg: InboxMessage, targetPublic: boolean, forceClear = false) {
+    const answerText = forceClear ? "" : (draftAnswers[msg.id] || "").trim();
+    const mode = replyInputMode[msg.id] || "serif";
+    const activeFont: ReplyFontStyle = forceClear
+      ? "serif"
+      : mode === "hand"
+        ? "hand"
+        : mode === "serif"
+          ? "serif"
+          : draftFonts[msg.id] || "serif";
+    const inkData = forceClear ? null : mode === "draw" ? (draftInks[msg.id] ?? null) : null;
+    const hasReplyContent = Boolean(answerText || (inkData && inkData.paths.length > 0));
+
+    if (!forceClear && !hasReplyContent) {
+      setInboxFeedback((prev) => ({ ...prev, [msg.id]: "请先写下文字或手写内容。" }));
       return;
     }
 
@@ -373,7 +410,7 @@ export default function AdminPage() {
           answer: answerText,
           font: activeFont,
           ink: inkData,
-          isPublic: wantPublic,
+          isPublic: forceClear ? false : targetPublic,
         }),
       });
       const json = (await res.json()) as {
@@ -399,15 +436,22 @@ export default function AdminPage() {
               : m,
           ),
         );
-        setDraftPublic((prev) => ({ ...prev, [msg.id]: nextIsPublic }));
-        setInboxFeedback((prev) => ({
-          ...prev,
-          [msg.id]: !nextAnswer
-            ? "已清空回复。"
+        if (forceClear) {
+          setDraftAnswers((prev) => ({ ...prev, [msg.id]: "" }));
+          setDraftFonts((prev) => ({ ...prev, [msg.id]: "serif" }));
+          setDraftInks((prev) => ({ ...prev, [msg.id]: null }));
+          setReplyInputMode((prev) => ({ ...prev, [msg.id]: "serif" }));
+          setCaptionOpen((prev) => ({ ...prev, [msg.id]: false }));
+        }
+        setEditingMsgId((prev) => (prev === msg.id ? null : prev));
+        setInboxFeedback((prev) => ({ ...prev, [msg.id]: "" }));
+        setInboxBanner(
+          !nextAnswer
+            ? "已清空该条回复，已移回「待回复」。"
             : nextIsPublic
-              ? "已回复并公开到匿名提问箱（来信者也可在私密收件箱看到）。"
-              : "已发送私密回复（不公开展示，仅来信者本人可见）。",
-        }));
+              ? "已发布公开回信（展示在提问箱「公开回信」）。"
+              : "已发送私密回信（仅来信者在「私密回信」可见）。",
+        );
       } else {
         setInboxFeedback((prev) => ({
           ...prev,
@@ -447,7 +491,20 @@ export default function AdminPage() {
 
   const draftFragments = fragments.filter((f) => f.status === "draft");
   const publishedFragments = fragments.filter((f) => f.status !== "draft");
-  const unreadCount = inbox.filter((m) => !parseReplyContent(m.answer).hasContent).length;
+  const pendingInbox = inbox.filter((m) => !parseReplyContent(m.answer).hasContent);
+  const privateInbox = inbox.filter(
+    (m) => parseReplyContent(m.answer).hasContent && !m.is_public,
+  );
+  const publicInbox = inbox.filter(
+    (m) => parseReplyContent(m.answer).hasContent && m.is_public,
+  );
+  const unreadCount = pendingInbox.length;
+  const visibleInbox =
+    inboxCategory === "pending"
+      ? pendingInbox
+      : inboxCategory === "private"
+        ? privateInbox
+        : publicInbox;
 
   return (
     <section className="view" aria-label="站长后台">
@@ -788,196 +845,308 @@ export default function AdminPage() {
 
             {activeTab === "inbox" && (
               <div className="admin-tab-panel">
-                <p className="ask-intro" style={{ marginBottom: 4 }}>
-                  首页底部的留字和匿名提问箱的来信都会出现在这里。你可以选择「宋体打字」「硬笔体打字」或「手写板亲笔写」，并决定是仅对方可见的私密回复还是公开到提问箱。
-                </p>
+                <div className="inbox-subnav">
+                  <div className="inbox-subtabs" role="tablist" aria-label="收件箱分类">
+                    {(
+                      [
+                        ["pending", `待回复 (${pendingInbox.length})`],
+                        ["private", `私密回信 (${privateInbox.length})`],
+                        ["public", `公开回信 (${publicInbox.length})`],
+                      ] as const
+                    ).map(([cat, label]) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        className={`inbox-subtab ${inboxCategory === cat ? "is-active" : ""}`}
+                        onClick={() => {
+                          setInboxCategory(cat);
+                          setEditingMsgId(null);
+                          setInboxBanner("");
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-btn-ghost"
+                    onClick={() => setFontLabOpen((prev) => !prev)}
+                  >
+                    {fontLabOpen ? "收起字库试打" : "字库试打"}
+                  </button>
+                </div>
 
-                <div className="font-lab-box">
-                  <div className="font-lab-head">
-                    <span className="admin-box-title">
-                      硬笔字体实验室{customFontName ? ` · 当前试打：${customFontName}` : ""}
-                    </span>
+                {fontLabOpen ? (
+                  <div className="font-lab-box">
+                    <div className="font-lab-head">
+                      <span className="admin-box-title">
+                        硬笔字体实验室{customFontName ? ` · 当前试打：${customFontName}` : ""}
+                      </span>
+                    </div>
+                    <p className="font-lab-desc">
+                      用「手迹造字 / 字由造字 / Calligraphr」导出 <code>.ttf</code> 或 <code>.woff2</code> 后，点下方即可实时试打；满意后重命名为 <code>wincy-hand.woff2</code> 放进 <code>public/fonts/</code> 就能全站生效。
+                    </p>
+                    <div className="admin-actions-inline">
+                      <label className="font-lab-file-label">
+                        <span>选择本地字体文件（.ttf / .otf / .woff2）</span>
+                        <input
+                          className="font-lab-file-input"
+                          type="file"
+                          accept=".ttf,.otf,.woff,.woff2"
+                          onChange={(e) => void handleLoadCustomFont(e)}
+                        />
+                      </label>
+                    </div>
+                    <input
+                      className="font-lab-preview is-hand-font"
+                      type="text"
+                      value={fontSampleText}
+                      onChange={(e) => setFontSampleText(e.target.value)}
+                      aria-label="硬笔字体实时预览输入框"
+                    />
+                    {customFontFeedback ? (
+                      <p className="note-feedback" style={{ margin: 0 }}>
+                        {customFontFeedback}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {inboxBanner ? (
+                  <p className="inbox-banner" role="status" aria-live="polite">
+                    <span>{inboxBanner}</span>
                     <button
                       type="button"
                       className="admin-btn-ghost"
-                      onClick={() => setFontLabOpen((prev) => !prev)}
+                      onClick={() => setInboxBanner("")}
                     >
-                      {fontLabOpen ? "收起" : "展开试打自己的字库"}
+                      知道了
                     </button>
-                  </div>
-                  {fontLabOpen ? (
-                    <>
-                      <p className="font-lab-desc">
-                        想把自己的硬笔字变成打字字体：可用「手迹造字 / 字由造字 / Calligraphr」导出 <code>.ttf</code> 或 <code>.woff2</code>。先点下方选择字体文件即可实时试打；满意后重命名为 <code>wincy-hand.woff2</code> 放进 <code>public/fonts/</code> 就能全站生效。
-                      </p>
-                      <div className="admin-actions-inline">
-                        <label className="font-lab-file-label">
-                          <span>选择本地字体文件（.ttf / .otf / .woff2）</span>
-                          <input
-                            className="font-lab-file-input"
-                            type="file"
-                            accept=".ttf,.otf,.woff,.woff2"
-                            onChange={(e) => void handleLoadCustomFont(e)}
-                          />
-                        </label>
-                      </div>
-                      <input
-                        className="font-lab-preview is-hand-font"
-                        type="text"
-                        value={fontSampleText}
-                        onChange={(e) => setFontSampleText(e.target.value)}
-                        aria-label="硬笔字体实时预览输入框"
-                      />
-                      {customFontFeedback ? (
-                        <p className="note-feedback" style={{ margin: 0 }}>
-                          {customFontFeedback}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
+                  </p>
+                ) : null}
 
-                <ul className="admin-list">
-                  {inbox.length === 0 ? (
-                    <li className="admin-empty">收件箱还是空的。</li>
-                  ) : (
-                    inbox.map((msg) => {
-                      const wantPublic = Boolean(draftPublic[msg.id]);
+                {visibleInbox.length === 0 ? (
+                  <p className="admin-empty">
+                    {inboxCategory === "pending"
+                      ? "没有待回复的来信。"
+                      : inboxCategory === "private"
+                        ? "还没有私密回信。"
+                        : "还没有公开回信。"}
+                  </p>
+                ) : (
+                  <ul className="inbox-card-list">
+                    {visibleInbox.map((msg) => {
                       const mode = replyInputMode[msg.id] || "serif";
-                      const answerText = (draftAnswers[msg.id] || "").trim();
                       const currentInk = draftInks[msg.id] ?? null;
                       const hasExistingReply = parseReplyContent(msg.answer).hasContent;
-                      const hasDraftReply = Boolean(
-                        answerText || (mode === "draw" && currentInk && currentInk.paths.length > 0),
+                      const isEditing = editingMsgId === msg.id;
+                      const showEditor = !hasExistingReply || isEditing;
+                      const showCaptionInput = Boolean(
+                        captionOpen[msg.id] || (draftAnswers[msg.id] || "").length > 0,
                       );
-                      const statusText = hasExistingReply
-                        ? msg.is_public
-                          ? "已公开回复"
-                          : "已私密回复"
-                        : "待回复";
 
                       return (
-                        <li key={msg.id} className="admin-list-item">
-                          <div className="admin-item-head">
-                            <span>
+                        <li
+                          key={msg.id}
+                          className={`inbox-card ${showEditor ? "is-editing" : ""}`}
+                        >
+                          <div className="inbox-card-head">
+                            <span className="inbox-card-meta">
                               {formatDateLabel(msg.created_at)} ·{" "}
-                              {msg.source === "ask" ? "提问箱" : "首页留字"} · {statusText}
+                              {msg.source === "ask" ? "提问箱" : "首页留字"}
                             </span>
                             <div className="admin-actions-inline">
                               {msg.receipt_token ? (
                                 <button
                                   type="button"
                                   className="admin-btn-ghost"
-                                  onClick={() => handleCopyReceiptLink(msg)}
+                                  onClick={() => void handleCopyReceiptLink(msg)}
                                 >
-                                  复制回信链接
+                                  复制链接
+                                </button>
+                              ) : null}
+                              {hasExistingReply && !isEditing ? (
+                                <button
+                                  type="button"
+                                  className="admin-btn-ghost"
+                                  onClick={() => {
+                                    setInboxFeedback((prev) => ({ ...prev, [msg.id]: "" }));
+                                    setEditingMsgId(msg.id);
+                                  }}
+                                >
+                                  编辑
                                 </button>
                               ) : null}
                               <button
                                 type="button"
                                 className="admin-btn-ghost"
-                                onClick={() => handleDeleteMessage(msg.id)}
+                                onClick={() => void handleDeleteMessage(msg.id)}
                               >
                                 删除
                               </button>
                             </div>
                           </div>
-                          <p className="fragment-text">{msg.content}</p>
 
-                          <div className="reply-style-bar" role="group" aria-label="回复方式">
-                            {(
-                              [
-                                ["serif", "宋体打字"],
-                                ["hand", "硬笔体打字"],
-                                ["draw", "手写板亲笔写"],
-                              ] as const
-                            ).map(([key, label]) => (
-                              <button
-                                key={key}
-                                type="button"
-                                className={`ink-tool-btn ${mode === key ? "is-active" : ""}`}
-                                onClick={() => {
-                                  setReplyInputMode((prev) => ({ ...prev, [msg.id]: key }));
-                                  if (key === "serif" || key === "hand") {
-                                    setDraftFonts((prev) => ({ ...prev, [msg.id]: key }));
-                                  }
-                                }}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
+                          <p className="inbox-question">{msg.content}</p>
 
-                          {mode === "draw" ? (
-                            <>
-                              <HandwritingPad
-                                value={currentInk}
-                                onChange={(nextInk) =>
-                                  setDraftInks((prev) => ({ ...prev, [msg.id]: nextInk }))
-                                }
-                              />
-                              <input
-                                className="field-input"
-                                type="text"
-                                value={draftAnswers[msg.id] || ""}
-                                onChange={(e) =>
-                                  setDraftAnswers((prev) => ({
-                                    ...prev,
-                                    [msg.id]: e.target.value,
-                                  }))
-                                }
-                                placeholder="附加一句文字说明（选填）……"
-                              />
-                            </>
-                          ) : (
-                            <textarea
-                              className={`ask-textarea ${mode === "hand" ? "is-hand-font" : ""}`}
-                              rows={2}
-                              value={draftAnswers[msg.id] || ""}
-                              onChange={(e) =>
-                                setDraftAnswers((prev) => ({ ...prev, [msg.id]: e.target.value }))
-                              }
-                              placeholder={
-                                mode === "hand"
-                                  ? "用硬笔手写字体写下回复（默认私密回复）……"
-                                  : "写下给对方的回复（默认私密回复，仅来信者可见）……"
-                              }
-                            />
-                          )}
-
-                          <div className="admin-row">
-                            <div className="reply-mode-group" role="group" aria-label="回复可见性">
-                              <button
-                                type="button"
-                                className={`reply-mode-btn ${!wantPublic ? "is-active" : ""}`}
-                                onClick={() =>
-                                  setDraftPublic((prev) => ({ ...prev, [msg.id]: false }))
-                                }
-                              >
-                                私密回复 · 仅对方可见
-                              </button>
-                              <button
-                                type="button"
-                                className={`reply-mode-btn ${wantPublic ? "is-active" : ""}`}
-                                onClick={() =>
-                                  setDraftPublic((prev) => ({ ...prev, [msg.id]: true }))
-                                }
-                              >
-                                公开回复 · 同步提问箱
-                              </button>
+                          {!showEditor && msg.answer ? (
+                            <div className="inbox-reply-preview">
+                              <ReplyContent answer={msg.answer} />
                             </div>
-                            <button
-                              type="button"
-                              className="admin-btn"
-                              onClick={() => handleSaveReply(msg)}
-                            >
-                              {!hasDraftReply && hasExistingReply
-                                ? "清空回复"
-                                : wantPublic
-                                  ? "回复并公开"
-                                  : "发送私密回复"}
-                            </button>
-                          </div>
+                          ) : null}
+
+                          {showEditor ? (
+                            <div className="inbox-editor">
+                              <div className="editor-style-bar">
+                                <div className="editor-style-tabs" role="group" aria-label="回复方式">
+                                  {(
+                                    [
+                                      ["serif", "宋体打字"],
+                                      ["hand", "硬笔字库"],
+                                      ["draw", "亲笔手写"],
+                                    ] as const
+                                  ).map(([key, label]) => (
+                                    <button
+                                      key={key}
+                                      type="button"
+                                      className={`editor-style-tab ${mode === key ? "is-active" : ""}`}
+                                      onClick={() => {
+                                        setReplyInputMode((prev) => ({ ...prev, [msg.id]: key }));
+                                        if (key === "serif" || key === "hand") {
+                                          setDraftFonts((prev) => ({ ...prev, [msg.id]: key }));
+                                        }
+                                      }}
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
+                                {isEditing ? (
+                                  <button
+                                    type="button"
+                                    className="admin-btn-ghost"
+                                    onClick={() => handleCancelEdit(msg)}
+                                  >
+                                    收起
+                                  </button>
+                                ) : null}
+                              </div>
+
+                              {mode === "draw" ? (
+                                <div className="editor-draw-area">
+                                  <HandwritingPad
+                                    value={currentInk}
+                                    onChange={(nextInk) =>
+                                      setDraftInks((prev) => ({ ...prev, [msg.id]: nextInk }))
+                                    }
+                                  />
+                                  {showCaptionInput ? (
+                                    <input
+                                      className="editor-caption-input"
+                                      type="text"
+                                      value={draftAnswers[msg.id] || ""}
+                                      onChange={(e) =>
+                                        setDraftAnswers((prev) => ({
+                                          ...prev,
+                                          [msg.id]: e.target.value,
+                                        }))
+                                      }
+                                      placeholder="附加一句文字说明（选填）……"
+                                    />
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="admin-btn-ghost"
+                                      style={{ alignSelf: "flex-start" }}
+                                      onClick={() =>
+                                        setCaptionOpen((prev) => ({ ...prev, [msg.id]: true }))
+                                      }
+                                    >
+                                      + 附文字说明
+                                    </button>
+                                  )}
+                                </div>
+                              ) : (
+                                <textarea
+                                  className={`editor-textarea ${mode === "hand" ? "is-hand-font" : ""}`}
+                                  rows={3}
+                                  value={draftAnswers[msg.id] || ""}
+                                  onChange={(e) =>
+                                    setDraftAnswers((prev) => ({
+                                      ...prev,
+                                      [msg.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder={
+                                    mode === "hand"
+                                      ? "用硬笔字体写下回复……"
+                                      : "写下给对方的回复……"
+                                  }
+                                />
+                              )}
+
+                              <div className="editor-footer">
+                                {!hasExistingReply ? (
+                                  <>
+                                    <span className="editor-hint">回信后自动归入对应分类</span>
+                                    <div className="admin-actions-inline">
+                                      <button
+                                        type="button"
+                                        className="admin-btn-outline-strong"
+                                        onClick={() => void handleSaveReply(msg, true)}
+                                      >
+                                        公开回信
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="admin-btn"
+                                        onClick={() => void handleSaveReply(msg, false)}
+                                      >
+                                        私密回信
+                                      </button>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div className="admin-actions-inline">
+                                      <button
+                                        type="button"
+                                        className="admin-btn-outline"
+                                        onClick={() => void handleSaveReply(msg, !msg.is_public)}
+                                      >
+                                        {msg.is_public ? "转为私密回信" : "转为公开回信"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="admin-btn-ghost"
+                                        onClick={() => void handleSaveReply(msg, false, true)}
+                                      >
+                                        清空回复
+                                      </button>
+                                    </div>
+                                    <div className="admin-actions-inline">
+                                      <button
+                                        type="button"
+                                        className="admin-btn-ghost"
+                                        onClick={() => handleCancelEdit(msg)}
+                                      >
+                                        取消
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="admin-btn"
+                                        onClick={() => void handleSaveReply(msg, msg.is_public)}
+                                      >
+                                        {msg.is_public ? "保存公开回信" : "保存私密回信"}
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          ) : null}
+
                           {inboxFeedback[msg.id] ? (
                             <p className="note-feedback" style={{ margin: 0 }}>
                               {inboxFeedback[msg.id]}
@@ -985,9 +1154,9 @@ export default function AdminPage() {
                           ) : null}
                         </li>
                       );
-                    })
-                  )}
-                </ul>
+                    })}
+                  </ul>
+                )}
               </div>
             )}
           </div>

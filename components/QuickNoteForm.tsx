@@ -176,11 +176,11 @@ export function QuickNoteForm() {
             ) : null}
           </div>
         ) : newReplyCount > 0 ? (
-          <Link className="note-inbox-link is-unread" href="/ask">
+          <Link className="note-inbox-link is-unread" href="/ask?tab=private">
             收到 {newReplyCount} 封新回信 · 点击查看 →
           </Link>
         ) : totalCount > 0 ? (
-          <Link className="note-inbox-link" href="/ask">
+          <Link className="note-inbox-link" href="/ask?tab=private">
             我的来信（{totalCount}） →
           </Link>
         ) : null}

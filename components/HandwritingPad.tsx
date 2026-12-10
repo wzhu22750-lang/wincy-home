@@ -179,68 +179,76 @@ export function HandwritingPad({ value, onChange }: HandwritingPadProps) {
   }
 
   return (
-    <div className="ink-pad-wrap">
-      <div className="ink-pad-toolbar">
-        <div className="ink-pad-group" role="group" aria-label="笔锋粗细">
-          {(
-            [
-              ["fine", "细"],
-              ["medium", "中"],
-              ["bold", "粗"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={`ink-tool-btn ${thickness === key ? "is-active" : ""}`}
-              onClick={() => setThickness(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <div className="ink-pad-sheet">
+      <div className="ink-pad-header">
+        <div className="ink-pad-group">
+          <div className="ink-pad-group" role="group" aria-label="笔锋粗细">
+            <span className="ink-pad-label">笔幅</span>
+            {(
+              [
+                ["fine", "细"],
+                ["medium", "中"],
+                ["bold", "粗"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`ink-text-opt ${thickness === key ? "is-active" : ""}`}
+                onClick={() => setThickness(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
-        <div className="ink-pad-group" role="group" aria-label="信纸底纹">
-          {(
-            [
-              ["ruled", "横线"],
-              ["grid", "方格"],
-              ["blank", "空白"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={`ink-tool-btn ${guideMode === key ? "is-active" : ""}`}
-              onClick={() => setGuideMode(key)}
-            >
-              {label}
-            </button>
-          ))}
+          <span className="ink-divider" aria-hidden="true">
+            |
+          </span>
+
+          <div className="ink-pad-group" role="group" aria-label="信纸底纹">
+            <span className="ink-pad-label">底纹</span>
+            {(
+              [
+                ["ruled", "横线"],
+                ["grid", "方格"],
+                ["blank", "空白"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`ink-text-opt ${guideMode === key ? "is-active" : ""}`}
+                onClick={() => setGuideMode(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="ink-pad-group">
           <button
             type="button"
-            className="admin-btn-ghost"
+            className="ink-text-action"
             disabled={paths.length === 0}
             onClick={handleUndo}
           >
-            撤销一笔
+            撤销
           </button>
           <button
             type="button"
-            className="admin-btn-ghost"
+            className="ink-text-action"
             disabled={padHeight >= MAX_HEIGHT}
             onClick={() =>
               setPadHeight((prev) => Math.min(MAX_HEIGHT, prev + STEP_HEIGHT))
             }
           >
-            + 加高信纸
+            加高
           </button>
           <button
             type="button"
-            className="admin-btn-ghost"
+            className="ink-text-action"
             disabled={paths.length === 0}
             onClick={handleClear}
           >
@@ -269,7 +277,7 @@ export function HandwritingPad({ value, onChange }: HandwritingPadProps) {
                 y1={y}
                 x2={LOGICAL_WIDTH}
                 y2={y}
-                stroke="#ececec"
+                stroke="#e4e4e4"
                 strokeWidth={1}
                 pointerEvents="none"
               />
@@ -283,7 +291,7 @@ export function HandwritingPad({ value, onChange }: HandwritingPadProps) {
                 y1={0}
                 x2={x}
                 y2={padHeight}
-                stroke="#f0f0f0"
+                stroke="#eaeaea"
                 strokeWidth={1}
                 pointerEvents="none"
               />
@@ -297,10 +305,6 @@ export function HandwritingPad({ value, onChange }: HandwritingPadProps) {
           <path d={activePath} fill="currentColor" pointerEvents="none" />
         ) : null}
       </svg>
-
-      <p className="ink-pad-hint">
-        支持鼠标、触控板与 Apple Pencil 压感（{paths.length}/{MAX_STROKES} 笔）
-      </p>
     </div>
   );
 }

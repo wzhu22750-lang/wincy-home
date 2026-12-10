@@ -1,7 +1,13 @@
 export const RECEIPTS_STORAGE_KEY = "wincy_receipts_v1";
 export const RECEIPTS_SEEN_KEY = "wincy_receipts_seen_v1";
 export const RECEIPTS_UPDATED_EVENT = "wincy:receipts-updated";
+export const LETTER_SENT_EVENT = "wincy:letter-sent";
 export const MAX_STORED_RECEIPTS = 50;
+
+export function notifyLetterSent(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(LETTER_SENT_EVENT));
+}
 
 export function parseReceiptInput(input: string): string | null {
   const trimmed = input.trim();

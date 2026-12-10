@@ -10,6 +10,30 @@ export const dynamic = "force-dynamic";
 export default async function AskPage() {
   const qaList = await getPublicQA();
 
+  const publicQAFallback = (
+    <section aria-label="回信列表">
+      <div className="ask-tabs">
+        <span className="ask-tab is-active">
+          公开回信{qaList.length > 0 ? ` (${qaList.length})` : ""}
+        </span>
+        <span className="ask-tab">私密回信 · 仅你可见</span>
+      </div>
+      <ul className="qa-list">
+        {qaList.length === 0 ? (
+          <li className="admin-empty">还没有公开回信，欢迎留下第一条。</li>
+        ) : (
+          qaList.map((item) => (
+            <li key={item.id} className="qa-item">
+              <p className="qa-q">问：{item.question}</p>
+              <ReplyContent answer={item.answer} />
+              <span className="qa-meta">{item.dateLabel}</span>
+            </li>
+          ))
+        )}
+      </ul>
+    </section>
+  );
+
   return (
     <section className="view" aria-label="匿名提问箱">
       <div className="subpage">
@@ -20,30 +44,13 @@ export default async function AskPage() {
           <h1 className="subpage-title">匿名提问箱</h1>
         </div>
 
-        <p className="ask-intro">
-          欢迎来信^ ^
-        </p>
+        <p className="ask-intro">欢迎来信^ ^</p>
 
         <AskForm />
 
-        <Suspense fallback={null}>
-          <VisitorInbox />
+        <Suspense fallback={publicQAFallback}>
+          <VisitorInbox publicQA={qaList} />
         </Suspense>
-
-        <h2 className="ask-section-label">公开问答</h2>
-        <ul className="qa-list">
-          {qaList.length === 0 ? (
-            <li className="admin-empty">还没有公开的问答，欢迎留下第一条。</li>
-          ) : (
-            qaList.map((item) => (
-              <li key={item.id} className="qa-item">
-                <p className="qa-q">问：{item.question}</p>
-                <ReplyContent answer={item.answer} />
-                <span className="qa-meta">{item.dateLabel}</span>
-              </li>
-            ))
-          )}
-        </ul>
       </div>
     </section>
   );

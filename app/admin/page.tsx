@@ -11,6 +11,7 @@ import {
 } from "react";
 import { HandwritingPad } from "@/components/HandwritingPad";
 import { ReplyContent } from "@/components/ReplyContent";
+import { UnderlineTabs } from "@/components/UnderlineTabs";
 import { buildReceiptUrl } from "@/lib/receipt-client";
 import {
   parseReplyContent,
@@ -80,13 +81,21 @@ export default function AdminPage() {
   const [inboxBanner, setInboxBanner] = useState("");
   const didInitInboxCatRef = useRef(false);
 
-  // 硬笔字体实验室
+  // 字体实验室与滚动吸顶状态
   const [fontLabOpen, setFontLabOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [customFontName, setCustomFontName] = useState("");
   const [customFontFeedback, setCustomFontFeedback] = useState("");
   const [fontSampleText, setFontSampleText] = useState(
     "別讓我飛，將我溫柔豢養。今晚北京的风很轻，祝你早安。",
   );
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 6);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const loadAdminData = useCallback(async () => {
     try {
@@ -509,12 +518,72 @@ export default function AdminPage() {
   return (
     <section className="view" aria-label="站长后台">
       <div className="subpage">
-        <div className="subpage-top">
-          <Link className="back-btn" href="/">
-            ← 返回主页
-          </Link>
-          <h1 className="subpage-title">日记本后台</h1>
-        </div>
+        <header className={`subpage-sticky ${isScrolled ? "is-scrolled" : ""}`}>
+          <div className="subpage-top">
+            <Link className="back-btn" href="/">
+              ← 返回主页
+            </Link>
+            <h1 className="subpage-title">日记本后台</h1>
+          </div>
+
+          {!loading && passwordConfigured && authenticated ? (
+            <>
+              <div className="admin-nav">
+                <UnderlineTabs
+                  ariaLabel="后台模块切换"
+                  value={activeTab}
+                  onChange={(nextTab) => {
+                    setActiveTab(nextTab);
+                    setEditingMsgId(null);
+                  }}
+                  options={[
+                    {
+                      key: "profile",
+                      label: `资料与此刻${nowSuggestion ? " · 新建议" : ""}`,
+                    },
+                    {
+                      key: "fragments",
+                      label: `碎碎念${draftFragments.length > 0 ? ` (草稿 ${draftFragments.length})` : ""}`,
+                    },
+                    {
+                      key: "inbox",
+                      label: `收件箱${unreadCount > 0 ? ` (${unreadCount})` : ""}`,
+                    },
+                  ]}
+                />
+                <button className="back-btn" type="button" onClick={handleLogout}>
+                  退出
+                </button>
+              </div>
+
+              {activeTab === "inbox" ? (
+                <div className="inbox-subnav">
+                  <UnderlineTabs
+                    ariaLabel="收件箱分类"
+                    value={inboxCategory}
+                    onChange={(cat) => {
+                      setInboxCategory(cat);
+                      setEditingMsgId(null);
+                      setInboxBanner("");
+                    }}
+                    options={[
+                      { key: "pending", label: `待回复 (${pendingInbox.length})` },
+                      { key: "private", label: `私密回信 (${privateInbox.length})` },
+                      { key: "public", label: `公开回信 (${publicInbox.length})` },
+                    ]}
+                  />
+                  <button
+                    type="button"
+                    className="admin-btn-ghost"
+                    onClick={() => setFontLabOpen((prev) => !prev)}
+                  >
+                    {fontLabOpen ? "收起字库试打" : "字库试打"}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </header>
 
         {loading ? (
           <p className="admin-empty">正在读取状态……</p>
@@ -560,34 +629,7 @@ export default function AdminPage() {
               </div>
             )}
 
-            <div className="admin-nav">
-              <div className="admin-tabs" role="tablist">
-                <button
-                  className={`admin-tab ${activeTab === "profile" ? "is-active" : ""}`}
-                  type="button"
-                  onClick={() => setActiveTab("profile")}
-                >
-                  资料与此刻 {nowSuggestion ? "· 新建议" : ""}
-                </button>
-                <button
-                  className={`admin-tab ${activeTab === "fragments" ? "is-active" : ""}`}
-                  type="button"
-                  onClick={() => setActiveTab("fragments")}
-                >
-                  碎碎念 {draftFragments.length > 0 ? `(草稿 ${draftFragments.length})` : ""}
-                </button>
-                <button
-                  className={`admin-tab ${activeTab === "inbox" ? "is-active" : ""}`}
-                  type="button"
-                  onClick={() => setActiveTab("inbox")}
-                >
-                  收件箱 {unreadCount > 0 ? `(${unreadCount})` : ""}
-                </button>
-              </div>
-              <button className="back-btn" type="button" onClick={handleLogout}>
-                退出
-              </button>
-            </div>
+            <div key={activeTab} className="tab-stage">
 
             {activeTab === "profile" && (
               <div className="admin-tab-panel">
@@ -845,73 +887,48 @@ export default function AdminPage() {
 
             {activeTab === "inbox" && (
               <div className="admin-tab-panel">
-                <div className="inbox-subnav">
-                  <div className="inbox-subtabs" role="tablist" aria-label="收件箱分类">
-                    {(
-                      [
-                        ["pending", `待回复 (${pendingInbox.length})`],
-                        ["private", `私密回信 (${privateInbox.length})`],
-                        ["public", `公开回信 (${publicInbox.length})`],
-                      ] as const
-                    ).map(([cat, label]) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        className={`inbox-subtab ${inboxCategory === cat ? "is-active" : ""}`}
-                        onClick={() => {
-                          setInboxCategory(cat);
-                          setEditingMsgId(null);
-                          setInboxBanner("");
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    className="admin-btn-ghost"
-                    onClick={() => setFontLabOpen((prev) => !prev)}
-                  >
-                    {fontLabOpen ? "收起字库试打" : "字库试打"}
-                  </button>
-                </div>
-
-                {fontLabOpen ? (
-                  <div className="font-lab-box">
-                    <div className="font-lab-head">
-                      <span className="admin-box-title">
-                        硬笔字体实验室{customFontName ? ` · 当前试打：${customFontName}` : ""}
-                      </span>
-                    </div>
-                    <p className="font-lab-desc">
-                      用「手迹造字 / 字由造字 / Calligraphr」导出 <code>.ttf</code> 或 <code>.woff2</code> 后，点下方即可实时试打；满意后重命名为 <code>wincy-hand.woff2</code> 放进 <code>public/fonts/</code> 就能全站生效。
-                    </p>
-                    <div className="admin-actions-inline">
-                      <label className="font-lab-file-label">
-                        <span>选择本地字体文件（.ttf / .otf / .woff2）</span>
-                        <input
-                          className="font-lab-file-input"
-                          type="file"
-                          accept=".ttf,.otf,.woff,.woff2"
-                          onChange={(e) => void handleLoadCustomFont(e)}
-                        />
-                      </label>
-                    </div>
-                    <input
-                      className="font-lab-preview is-hand-font"
-                      type="text"
-                      value={fontSampleText}
-                      onChange={(e) => setFontSampleText(e.target.value)}
-                      aria-label="硬笔字体实时预览输入框"
-                    />
-                    {customFontFeedback ? (
-                      <p className="note-feedback" style={{ margin: 0 }}>
-                        {customFontFeedback}
+                <div
+                  className={`collapsible-drawer ${fontLabOpen ? "is-open" : ""}`}
+                  aria-hidden={!fontLabOpen}
+                >
+                  <div className="collapsible-inner">
+                    <div className="font-lab-box">
+                      <div className="font-lab-head">
+                        <span className="admin-box-title">
+                          硬笔字体实验室{customFontName ? ` · 当前试打：${customFontName}` : ""}
+                        </span>
+                      </div>
+                      <p className="font-lab-desc">
+                        用「手迹造字 / 字由造字 / Calligraphr」导出 <code>.ttf</code> 或 <code>.woff2</code> 后，点下方即可实时试打；满意后重命名为 <code>wincy-hand.woff2</code> 放进 <code>public/fonts/</code> 就能全站生效。
                       </p>
-                    ) : null}
+                      <div className="admin-actions-inline">
+                        <label className="font-lab-file-label">
+                          <span>选择本地字体文件（.ttf / .otf / .woff2）</span>
+                          <input
+                            className="font-lab-file-input"
+                            type="file"
+                            accept=".ttf,.otf,.woff,.woff2"
+                            tabIndex={fontLabOpen ? undefined : -1}
+                            onChange={(e) => void handleLoadCustomFont(e)}
+                          />
+                        </label>
+                      </div>
+                      <input
+                        className="font-lab-preview is-hand-font"
+                        type="text"
+                        value={fontSampleText}
+                        tabIndex={fontLabOpen ? undefined : -1}
+                        onChange={(e) => setFontSampleText(e.target.value)}
+                        aria-label="硬笔字体实时预览输入框"
+                      />
+                      {customFontFeedback ? (
+                        <p className="note-feedback" style={{ margin: 0 }}>
+                          {customFontFeedback}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
-                ) : null}
+                </div>
 
                 {inboxBanner ? (
                   <p className="inbox-banner" role="status" aria-live="polite">
@@ -926,112 +943,106 @@ export default function AdminPage() {
                   </p>
                 ) : null}
 
-                {visibleInbox.length === 0 ? (
-                  <p className="admin-empty">
-                    {inboxCategory === "pending"
-                      ? "没有待回复的来信。"
-                      : inboxCategory === "private"
-                        ? "还没有私密回信。"
-                        : "还没有公开回信。"}
-                  </p>
-                ) : (
-                  <ul className="inbox-card-list">
-                    {visibleInbox.map((msg) => {
-                      const mode = replyInputMode[msg.id] || "serif";
-                      const currentInk = draftInks[msg.id] ?? null;
-                      const hasExistingReply = parseReplyContent(msg.answer).hasContent;
-                      const isEditing = editingMsgId === msg.id;
-                      const showEditor = !hasExistingReply || isEditing;
-                      const showCaptionInput = Boolean(
-                        captionOpen[msg.id] || (draftAnswers[msg.id] || "").length > 0,
-                      );
+                <div key={inboxCategory} className="subtab-stage">
+                  {visibleInbox.length === 0 ? (
+                    <p className="admin-empty">
+                      {inboxCategory === "pending"
+                        ? "没有待回复的来信。"
+                        : inboxCategory === "private"
+                          ? "还没有私密回信。"
+                          : "还没有公开回信。"}
+                    </p>
+                  ) : (
+                    <ul className="inbox-card-list">
+                      {visibleInbox.map((msg) => {
+                        const mode = replyInputMode[msg.id] || "serif";
+                        const currentInk = draftInks[msg.id] ?? null;
+                        const hasExistingReply = parseReplyContent(msg.answer).hasContent;
+                        const isEditing = editingMsgId === msg.id;
+                        const showEditor = !hasExistingReply || isEditing;
+                        const showCaptionInput = Boolean(
+                          captionOpen[msg.id] || (draftAnswers[msg.id] || "").length > 0,
+                        );
 
-                      return (
-                        <li
-                          key={msg.id}
-                          className={`inbox-card ${showEditor ? "is-editing" : ""}`}
-                        >
-                          <div className="inbox-card-head">
-                            <span className="inbox-card-meta">
-                              {formatDateLabel(msg.created_at)} ·{" "}
-                              {msg.source === "ask" ? "提问箱" : "首页留字"}
-                            </span>
-                            <div className="admin-actions-inline">
-                              {msg.receipt_token ? (
-                                <button
-                                  type="button"
-                                  className="admin-btn-ghost"
-                                  onClick={() => void handleCopyReceiptLink(msg)}
-                                >
-                                  复制链接
-                                </button>
-                              ) : null}
-                              {hasExistingReply && !isEditing ? (
-                                <button
-                                  type="button"
-                                  className="admin-btn-ghost"
-                                  onClick={() => {
-                                    setInboxFeedback((prev) => ({ ...prev, [msg.id]: "" }));
-                                    setEditingMsgId(msg.id);
-                                  }}
-                                >
-                                  编辑
-                                </button>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="admin-btn-ghost"
-                                onClick={() => void handleDeleteMessage(msg.id)}
-                              >
-                                删除
-                              </button>
-                            </div>
-                          </div>
-
-                          <p className="inbox-question">{msg.content}</p>
-
-                          {!showEditor && msg.answer ? (
-                            <div className="inbox-reply-preview">
-                              <ReplyContent answer={msg.answer} />
-                            </div>
-                          ) : null}
-
-                          {showEditor ? (
-                            <div className="inbox-editor">
-                              <div className="editor-style-bar">
-                                <div className="editor-style-tabs" role="group" aria-label="回复方式">
-                                  {(
-                                    [
-                                      ["serif", "宋体打字"],
-                                      ["hand", "硬笔字库"],
-                                      ["draw", "亲笔手写"],
-                                    ] as const
-                                  ).map(([key, label]) => (
-                                    <button
-                                      key={key}
-                                      type="button"
-                                      className={`editor-style-tab ${mode === key ? "is-active" : ""}`}
-                                      onClick={() => {
-                                        setReplyInputMode((prev) => ({ ...prev, [msg.id]: key }));
-                                        if (key === "serif" || key === "hand") {
-                                          setDraftFonts((prev) => ({ ...prev, [msg.id]: key }));
-                                        }
-                                      }}
-                                    >
-                                      {label}
-                                    </button>
-                                  ))}
-                                </div>
-                                {isEditing ? (
+                        return (
+                          <li
+                            key={msg.id}
+                            className={`inbox-card ${showEditor ? "is-editing" : ""}`}
+                          >
+                            <div className="inbox-card-head">
+                              <span className="inbox-card-meta">
+                                {formatDateLabel(msg.created_at)} ·{" "}
+                                {msg.source === "ask" ? "提问箱" : "首页留字"}
+                              </span>
+                              <div className="admin-actions-inline">
+                                {msg.receipt_token ? (
                                   <button
                                     type="button"
                                     className="admin-btn-ghost"
-                                    onClick={() => handleCancelEdit(msg)}
+                                    onClick={() => void handleCopyReceiptLink(msg)}
                                   >
-                                    收起
+                                    复制链接
                                   </button>
                                 ) : null}
+                                {hasExistingReply && !isEditing ? (
+                                  <button
+                                    type="button"
+                                    className="admin-btn-ghost"
+                                    onClick={() => {
+                                      setInboxFeedback((prev) => ({ ...prev, [msg.id]: "" }));
+                                      setEditingMsgId(msg.id);
+                                    }}
+                                  >
+                                    编辑
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className="admin-btn-ghost"
+                                  onClick={() => void handleDeleteMessage(msg.id)}
+                                >
+                                  删除
+                                </button>
                               </div>
+                            </div>
+
+                            <p className="inbox-question">{msg.content}</p>
+
+                            {!showEditor && msg.answer ? (
+                              <div className="inbox-reply-preview">
+                                <ReplyContent answer={msg.answer} />
+                              </div>
+                            ) : null}
+
+                            {showEditor ? (
+                              <div className="inbox-editor">
+                                <div className="editor-style-bar">
+                                  <UnderlineTabs
+                                    size="sm"
+                                    ariaLabel="回复方式"
+                                    value={mode}
+                                    onChange={(key) => {
+                                      setReplyInputMode((prev) => ({ ...prev, [msg.id]: key }));
+                                      if (key === "serif" || key === "hand") {
+                                        setDraftFonts((prev) => ({ ...prev, [msg.id]: key }));
+                                      }
+                                    }}
+                                    options={[
+                                      { key: "serif", label: "宋体打字" },
+                                      { key: "hand", label: "硬笔字库" },
+                                      { key: "draw", label: "亲笔手写" },
+                                    ]}
+                                  />
+                                  {isEditing ? (
+                                    <button
+                                      type="button"
+                                      className="admin-btn-ghost"
+                                      onClick={() => handleCancelEdit(msg)}
+                                    >
+                                      收起
+                                    </button>
+                                  ) : null}
+                                </div>
 
                               {mode === "draw" ? (
                                 <div className="editor-draw-area">
@@ -1157,8 +1168,10 @@ export default function AdminPage() {
                     })}
                   </ul>
                 )}
+                </div>
               </div>
             )}
+            </div>
           </div>
         )}
       </div>

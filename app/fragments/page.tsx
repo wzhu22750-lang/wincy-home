@@ -9,12 +9,14 @@ export default async function FragmentsPage() {
   return (
     <section className="view" aria-label="碎碎念归档">
       <div className="subpage">
-        <div className="subpage-top">
-          <Link className="back-btn" href="/">
-            ← 返回
-          </Link>
-          <h1 className="subpage-title">碎碎念归档</h1>
-        </div>
+        <header className="subpage-sticky">
+          <div className="subpage-top">
+            <Link className="back-btn" href="/">
+              ← 返回
+            </Link>
+            <h1 className="subpage-title">碎碎念归档</h1>
+          </div>
+        </header>
 
         <ul className="fragment-list">
           {fragments.length === 0 ? (

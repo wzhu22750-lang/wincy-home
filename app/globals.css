@@ -44,6 +44,17 @@ body {
   color: #ffffff;
 }
 
+button:focus,
+a:focus {
+  outline: none;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 1px dashed var(--ink);
+  outline-offset: 3px;
+}
+
 /* ---------- 页面容器 ---------- */
 .page {
   width: 100%;
@@ -54,6 +65,11 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.page:has(.subpage) {
+  justify-content: flex-start;
+  padding-top: 0;
 }
 
 .view {
@@ -227,7 +243,9 @@ body {
   gap: 12px;
   border-bottom: 1px solid var(--line-strong);
   padding-bottom: 10px;
-  transition: border-color 0.2s ease;
+  transition-property: border-color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .note-form:focus-within {
@@ -288,13 +306,31 @@ body {
   margin: 0 auto;
 }
 
+.subpage-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding: 48px 4px 0;
+  margin: 0 -4px 24px;
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition-property: box-shadow, background-color;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+
+.subpage-sticky.is-scrolled {
+  box-shadow: 0 12px 24px -20px rgba(0, 0, 0, 0.22);
+}
+
 .subpage-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding-bottom: 24px;
+  padding-bottom: 18px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 36px;
+  margin-bottom: 0;
 }
 
 .back-btn {
@@ -402,7 +438,9 @@ body {
   line-height: 1.85;
   color: var(--ink);
   padding: 8px 0 12px;
-  transition: border-color 0.2s ease;
+  transition-property: border-color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ask-textarea::placeholder {
@@ -529,7 +567,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: border-color 0.2s ease;
+  transition-property: border-color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .visitor-letter-item.is-highlighted {
@@ -598,41 +638,124 @@ body {
   letter-spacing: 0.02em;
 }
 
-/* 提问箱：公开回信 / 私密回信 双栏切换 */
-.ask-tabs {
+/* 滑动下划线标签页 & 阶段转场动效 */
+.underline-tabs {
+  position: relative;
   display: flex;
   align-items: baseline;
-  gap: 24px;
+  gap: 22px;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
 }
 
-.ask-tab {
+.underline-tabs.is-sm {
+  gap: 18px;
+}
+
+.underline-tab {
+  position: relative;
   border: 0;
   background: transparent;
   font-family: inherit;
   font-size: 14px;
+  line-height: 1.5;
   color: var(--muted);
   cursor: pointer;
-  padding: 0 0 11px;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
+  padding: 0 0 10px;
   letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
-  transition-property: color, border-color;
-  transition-duration: 0.18s;
+  transition-property: color, opacity;
+  transition-duration: 180ms;
   transition-timing-function: ease-out;
 }
 
-.ask-tab:hover {
+.underline-tab.is-sm {
+  font-size: 13px;
+  padding: 0 0 8px;
+}
+
+.underline-tab:hover {
   color: var(--ink);
 }
 
-.ask-tab.is-active {
+.underline-tab.is-active {
   color: var(--ink);
   font-weight: 500;
-  border-bottom-color: var(--ink);
+}
+
+.underline-tabs[data-ready="false"] .underline-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.underline-glider {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.underline-glider.is-ready {
+  opacity: 1;
+}
+
+.underline-glider.is-animated {
+  transition-property: transform, width, opacity;
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes stageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-stage,
+.subtab-stage {
+  animation: stageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapsible-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition-property: grid-template-rows, opacity;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapsible-drawer.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapsible-inner {
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.collapsible-drawer.is-open .collapsible-inner {
+  visibility: visible;
+}
+
+/* 提问箱：公开回信 / 私密回信 双栏切换 */
+.ask-tabs {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
 }
 
 .private-empty-note {
@@ -689,41 +812,7 @@ body {
   gap: 16px;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
-}
-
-.inbox-subtabs {
-  display: flex;
-  align-items: baseline;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.inbox-subtab {
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 0 0 8px;
-  margin-bottom: -11px;
-  border-bottom: 2px solid transparent;
-  letter-spacing: 0.03em;
-  font-variant-numeric: tabular-nums;
-  transition-property: color, border-color;
-  transition-duration: 0.18s;
-  transition-timing-function: ease-out;
-}
-
-.inbox-subtab:hover {
-  color: var(--ink);
-}
-
-.inbox-subtab.is-active {
-  color: var(--ink);
-  font-weight: 500;
-  border-bottom-color: var(--ink);
+  padding-top: 12px;
 }
 
 .inbox-banner {
@@ -800,6 +889,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  animation: stageEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editor-style-bar {
@@ -808,39 +898,6 @@ body {
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid var(--line);
-}
-
-.editor-style-tabs {
-  display: flex;
-  align-items: baseline;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-
-.editor-style-tab {
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  font-size: 13px;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 0 0 8px;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
-  letter-spacing: 0.03em;
-  transition-property: color, border-color;
-  transition-duration: 0.16s;
-  transition-timing-function: ease-out;
-}
-
-.editor-style-tab:hover {
-  color: var(--ink);
-}
-
-.editor-style-tab.is-active {
-  color: var(--ink);
-  font-weight: 500;
-  border-bottom-color: var(--ink);
 }
 
 .editor-draw-area {
@@ -1098,40 +1155,11 @@ body {
 
 .admin-nav {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
-  margin-bottom: 28px;
+  padding-top: 14px;
   gap: 16px;
-}
-
-.admin-tabs {
-  display: flex;
-  gap: 22px;
-  flex-wrap: wrap;
-}
-
-.admin-tab {
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 0 0 4px;
-  border-bottom: 1px solid transparent;
-  letter-spacing: 0.03em;
-  transition: color 0.2s ease, border-color 0.2s ease;
-}
-
-.admin-tab:hover,
-.admin-tab.is-active {
-  color: var(--ink);
-}
-
-.admin-tab.is-active {
-  border-bottom-color: var(--ink);
 }
 
 .field {
@@ -1156,7 +1184,9 @@ body {
   font-size: 15px;
   color: var(--ink);
   padding: 6px 0 8px;
-  transition: border-color 0.2s ease;
+  transition-property: border-color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .field-input:focus {
@@ -1179,11 +1209,19 @@ body {
   letter-spacing: 0.06em;
   padding: 7px 18px;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition-property: opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .admin-btn:hover {
-  opacity: 0.8;
+  opacity: 0.84;
+}
+
+.admin-btn:active:not(:disabled),
+.admin-btn-outline:active:not(:disabled),
+.admin-btn-outline-strong:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .admin-btn:disabled {
@@ -1225,7 +1263,9 @@ body {
   padding: 6px 14px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: border-color 0.2s ease;
+  transition-property: border-color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .admin-btn-outline:hover {
@@ -1247,9 +1287,9 @@ body {
   padding: 7px 16px;
   cursor: pointer;
   flex-shrink: 0;
-  transition-property: background-color, color;
-  transition-duration: 0.18s;
-  transition-timing-function: ease-out;
+  transition-property: background-color, color, transform;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .admin-btn-outline-strong:hover {
@@ -1336,6 +1376,15 @@ body {
     justify-content: flex-start;
   }
 
+  .page:has(.subpage) {
+    padding-top: 0;
+  }
+
+  .subpage-sticky {
+    padding-top: 24px;
+    margin-bottom: 18px;
+  }
+
   .header {
     gap: 20px;
     padding-bottom: 26px;
@@ -1408,5 +1457,20 @@ body {
   .editor-footer {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view,
+  .tab-stage,
+  .subtab-stage,
+  .inbox-editor,
+  .underline-glider,
+  .collapsible-drawer,
+  .admin-btn,
+  .admin-btn-outline,
+  .admin-btn-outline-strong {
+    animation: none;
+    transition-duration: 0.01ms;
   }
 }

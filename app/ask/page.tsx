@@ -13,10 +13,12 @@ export default async function AskPage() {
   const publicQAFallback = (
     <section aria-label="回信列表">
       <div className="ask-tabs">
-        <span className="ask-tab is-active">
-          公开回信{qaList.length > 0 ? ` (${qaList.length})` : ""}
-        </span>
-        <span className="ask-tab">私密回信 · 仅你可见</span>
+        <div className="underline-tabs" data-ready="false">
+          <span className="underline-tab is-active">
+            公开回信{qaList.length > 0 ? ` (${qaList.length})` : ""}
+          </span>
+          <span className="underline-tab">私密回信 · 仅你可见</span>
+        </div>
       </div>
       <ul className="qa-list">
         {qaList.length === 0 ? (
@@ -37,12 +39,14 @@ export default async function AskPage() {
   return (
     <section className="view" aria-label="匿名提问箱">
       <div className="subpage">
-        <div className="subpage-top">
-          <Link className="back-btn" href="/">
-            ← 返回
-          </Link>
-          <h1 className="subpage-title">匿名提问箱</h1>
-        </div>
+        <header className="subpage-sticky">
+          <div className="subpage-top">
+            <Link className="back-btn" href="/">
+              ← 返回
+            </Link>
+            <h1 className="subpage-title">匿名提问箱</h1>
+          </div>
+        </header>
 
         <p className="ask-intro">欢迎来信^ ^</p>
 

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ReplyContent } from "@/components/ReplyContent";
+import { UnderlineTabs } from "@/components/UnderlineTabs";
 import {
   LETTER_SENT_EVENT,
   RECEIPTS_UPDATED_EVENT,
@@ -181,30 +182,32 @@ export function VisitorInbox({ publicQA }: VisitorInboxProps) {
 
   return (
     <section aria-label="回信列表">
-      <div className="ask-tabs" role="tablist" aria-label="回信分类">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === "public"}
-          className={`ask-tab ${activeView === "public" ? "is-active" : ""}`}
-          onClick={() => setActiveView("public")}
-        >
-          公开回信{publicQA.length > 0 ? ` (${publicQA.length})` : ""}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === "private"}
-          className={`ask-tab ${activeView === "private" ? "is-active" : ""}`}
-          onClick={() => setActiveView("private")}
-        >
-          私密回信 · 仅你可见
-          {privateItems.length > 0 ? ` (${privateItems.length})` : ""}
-          {hasUnreadPrivate ? <span className="receipt-new-dot"> · 新</span> : null}
-        </button>
+      <div className="ask-tabs">
+        <UnderlineTabs
+          ariaLabel="回信分类"
+          value={activeView}
+          onChange={setActiveView}
+          options={[
+            {
+              key: "public",
+              label: `公开回信${publicQA.length > 0 ? ` (${publicQA.length})` : ""}`,
+            },
+            {
+              key: "private",
+              label: (
+                <>
+                  私密回信 · 仅你可见
+                  {privateItems.length > 0 ? ` (${privateItems.length})` : ""}
+                  {hasUnreadPrivate ? <span className="receipt-new-dot"> · 新</span> : null}
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
 
-      {activeView === "public" ? (
+      <div key={activeView} className="subtab-stage">
+        {activeView === "public" ? (
         <ul className="qa-list">
           {publicQA.length === 0 ? (
             <li className="admin-empty">还没有公开回信，欢迎留下第一条。</li>
@@ -298,7 +301,8 @@ export function VisitorInbox({ publicQA }: VisitorInboxProps) {
             </div>
           ) : null}
         </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

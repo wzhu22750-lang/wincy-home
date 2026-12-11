@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       tag: (body.tag || "").trim() || null,
       published_at: nowIso,
     })
-    .select("id, date_label, content, source, status, tag, source_url, published_at")
+    .select("*")
     .single();
 
   if (error) {

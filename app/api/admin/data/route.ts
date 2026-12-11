@@ -35,14 +35,10 @@ export async function GET() {
   }
 
   const [settingsRes, fragmentsRes, inboxRes] = await Promise.all([
-    supabase
-      .from("site_settings")
-      .select("name, bio, location, x_url, x_handle, now_lines, now_suggestion")
-      .eq("id", 1)
-      .maybeSingle(),
+    supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
     supabase
       .from("fragments")
-      .select("id, date_label, content, source, status, tag, source_url, published_at")
+      .select("*")
       .order("published_at", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase

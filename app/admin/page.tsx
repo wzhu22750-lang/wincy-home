@@ -262,7 +262,29 @@ export default function AdminPage() {
         body: JSON.stringify({ name, bio, location, nowLines }),
       });
       const json = (await res.json()) as { error?: string };
-      setProfileFeedback(res.ok ? "已更新，首页已同步生效。" : json.error || "保存失败。");
+      if (res.ok) {
+        try {
+          const raw = window.sessionStorage.getItem(ADMIN_CACHE_KEY);
+          if (raw) {
+            const cached = JSON.parse(raw) as AdminDataResponse;
+            if (cached.settings) {
+              cached.settings = {
+                ...cached.settings,
+                name: name.trim() || "Wincy",
+                bio: bio.trim(),
+                location: location.trim(),
+                nowLines,
+              };
+              window.sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(cached));
+            }
+          }
+        } catch {
+          // Ignore storage errors.
+        }
+        setProfileFeedback("已更新，首页已同步生效。");
+      } else {
+        setProfileFeedback(json.error || "保存失败。");
+      }
     } catch {
       setProfileFeedback("保存失败，请重试。");
     } finally {
@@ -289,6 +311,22 @@ export default function AdminPage() {
       if (res.ok) {
         setNowText(nowSuggestion.join("\n"));
         setNowSuggestion(null);
+        try {
+          const raw = window.sessionStorage.getItem(ADMIN_CACHE_KEY);
+          if (raw) {
+            const cached = JSON.parse(raw) as AdminDataResponse;
+            if (cached.settings) {
+              cached.settings = {
+                ...cached.settings,
+                nowLines: nowSuggestion,
+                nowSuggestion: null,
+              };
+              window.sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(cached));
+            }
+          }
+        } catch {
+          // Ignore storage errors.
+        }
         setProfileFeedback("已采用 AI 建议并更新首页。");
       } else {
         setProfileFeedback("更新失败，请重试。");
@@ -594,7 +632,7 @@ export default function AdminPage() {
       <div className="subpage">
         <header className={`subpage-sticky ${isScrolled ? "is-scrolled" : ""}`}>
           <div className="subpage-top">
-            <Link className="back-btn" prefetch={true} href="/">
+            <Link className="back-btn" prefetch={false} href="/">
               ← 返回主页
             </Link>
             <h1 className="subpage-title">日记本后台</h1>

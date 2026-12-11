@@ -2,7 +2,7 @@ import Link from "next/link";
 import { QuickNoteForm } from "@/components/QuickNoteForm";
 import { getSiteSettings } from "@/lib/data";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const settings = await getSiteSettings();

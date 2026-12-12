@@ -137,6 +137,7 @@ export function QuickNoteForm() {
         <input
           className="note-input"
           type="text"
+          enterKeyHint="send"
           maxLength={240}
           value={content}
           onChange={(e) => setContent(e.target.value)}

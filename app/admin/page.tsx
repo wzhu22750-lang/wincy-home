@@ -29,7 +29,27 @@ const HandwritingPad = dynamic(
   },
 );
 
-const ADMIN_CACHE_KEY = "wincy_admin_cache_v1";
+async function requestAdmin<T>(path: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(path, { ...init, cache: "no-store", signal: controller.signal });
+    if (!response.ok) {
+      if (response.status === 401 && path === "/api/admin/login") {
+        throw new Error("密码不对。");
+      }
+      throw new Error(`服务返回 HTTP ${response.status}。`);
+    }
+    return await response.json();
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("请求超时，请稍后重试。");
+    if (error instanceof TypeError) throw new Error("连接中断，请检查网络后重试。");
+    if (error instanceof SyntaxError) throw new Error("服务返回了无法识别的内容。");
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 type AdminTab = "profile" | "fragments" | "inbox";
 type InboxCategory = "pending" | "private" | "public";
@@ -45,6 +65,7 @@ interface AdminDataResponse {
 }
 
 export default function AdminPage() {
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [passwordConfigured, setPasswordConfigured] = useState(true);
@@ -160,51 +181,35 @@ export default function AdminPage() {
     }
   }, []);
 
-  const loadAdminData = useCallback(async () => {
+  const loadAdminData = useCallback(async (afterLogin = false) => {
+    setLoadError("");
     try {
-      const res = await fetch("/api/admin/data", { cache: "no-store" });
-      const data = (await res.json()) as AdminDataResponse;
-      setAuthenticated(Boolean(data.authenticated));
-      setPasswordConfigured(Boolean(data.passwordConfigured));
-      setSupabaseConfigured(Boolean(data.supabaseConfigured));
-
+      const data = await requestAdmin<AdminDataResponse>("/api/admin/data");
+      if (typeof data?.authenticated !== "boolean") throw new Error("后台响应格式异常。");
       if (data.authenticated) {
         applyAdminSnapshot(data);
-        try {
-          window.sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(data));
-        } catch {
-          // Ignore storage quota errors.
-        }
-      } else {
-        try {
-          window.sessionStorage.removeItem(ADMIN_CACHE_KEY);
-        } catch {
-          // Ignore storage errors.
-        }
+      } else if (afterLogin) {
+        setLoginFeedback("密码验证通过，但未保持登录。请用系统浏览器打开 HTTPS 地址并允许 Cookie。");
       }
+      setAuthenticated(data.authenticated);
+      setPasswordConfigured(data.passwordConfigured);
+      setSupabaseConfigured(data.supabaseConfigured);
+    } catch (error) {
+      setLoadError("后台数据加载失败。" + (error instanceof Error ? error.message : ""));
     } finally {
       setLoading(false);
     }
   }, [applyAdminSnapshot]);
 
   useEffect(() => {
+    // Discard legacy snapshots. Only show private data after checking the session.
     try {
-      const raw = window.sessionStorage.getItem(ADMIN_CACHE_KEY);
-      if (raw) {
-        const cached = JSON.parse(raw) as AdminDataResponse;
-        if (cached && cached.authenticated) {
-          setAuthenticated(true);
-          setPasswordConfigured(Boolean(cached.passwordConfigured));
-          setSupabaseConfigured(Boolean(cached.supabaseConfigured));
-          applyAdminSnapshot(cached);
-          setLoading(false);
-        }
-      }
+      window.sessionStorage.removeItem("wincy_admin_cache_v1");
     } catch {
-      // Ignore invalid cached JSON.
+      // Storage may be disabled.
     }
     void loadAdminData();
-  }, [applyAdminSnapshot, loadAdminData]);
+  }, [loadAdminData]);
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
@@ -216,32 +221,25 @@ export default function AdminPage() {
     setLoginPending(true);
     setLoginFeedback("验证中……");
     try {
-      const res = await fetch("/api/admin/login", {
+      const result = await requestAdmin<{ ok: boolean }>("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok) {
-        setLoginFeedback(json.error || "密码不对。");
-      } else {
-        setPassword("");
-        setLoginFeedback("");
-        await loadAdminData();
-      }
-    } catch {
-      setLoginFeedback("请求失败，请稍后重试。");
+      if (!result?.ok) throw new Error("登录响应格式异常。");
+      setPassword("");
+      setLoginFeedback("");
+      setLoading(true);
+      await loadAdminData(true);
+    } catch (error) {
+      setLoginFeedback("登录失败。" + (error instanceof Error ? error.message : "请稍后重试。"));
     } finally {
       setLoginPending(false);
     }
   }
 
   async function handleLogout() {
-    try {
-      window.sessionStorage.removeItem(ADMIN_CACHE_KEY);
-    } catch {
-      // Ignore storage errors.
-    }
+    setLoadError("");
     await fetch("/api/admin/logout", { method: "POST" });
     setAuthenticated(false);
   }
@@ -263,24 +261,6 @@ export default function AdminPage() {
       });
       const json = (await res.json()) as { error?: string };
       if (res.ok) {
-        try {
-          const raw = window.sessionStorage.getItem(ADMIN_CACHE_KEY);
-          if (raw) {
-            const cached = JSON.parse(raw) as AdminDataResponse;
-            if (cached.settings) {
-              cached.settings = {
-                ...cached.settings,
-                name: name.trim() || "Wincy",
-                bio: bio.trim(),
-                location: location.trim(),
-                nowLines,
-              };
-              window.sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(cached));
-            }
-          }
-        } catch {
-          // Ignore storage errors.
-        }
         setProfileFeedback("已更新，首页已同步生效。");
       } else {
         setProfileFeedback(json.error || "保存失败。");
@@ -311,22 +291,6 @@ export default function AdminPage() {
       if (res.ok) {
         setNowText(nowSuggestion.join("\n"));
         setNowSuggestion(null);
-        try {
-          const raw = window.sessionStorage.getItem(ADMIN_CACHE_KEY);
-          if (raw) {
-            const cached = JSON.parse(raw) as AdminDataResponse;
-            if (cached.settings) {
-              cached.settings = {
-                ...cached.settings,
-                nowLines: nowSuggestion,
-                nowSuggestion: null,
-              };
-              window.sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify(cached));
-            }
-          }
-        } catch {
-          // Ignore storage errors.
-        }
         setProfileFeedback("已采用 AI 建议并更新首页。");
       } else {
         setProfileFeedback("更新失败，请重试。");
@@ -697,9 +661,20 @@ export default function AdminPage() {
           ) : null}
         </header>
 
+        {loadError && (
+          <div className="admin-notice" role="alert">
+            <p>{loadError}</p>
+            <button className="admin-btn-outline" type="button" onClick={() => {
+              if (!authenticated) setLoading(true);
+              void loadAdminData();
+            }}>
+              重新加载
+            </button>
+          </div>
+        )}
         {loading ? (
           <p className="admin-empty">正在读取状态……</p>
-        ) : !passwordConfigured ? (
+        ) : loadError && !authenticated ? null : !passwordConfigured ? (
           <div className="admin-notice">
             <p>
               服务端尚未设置 <code>ADMIN_PASSWORD</code> 环境变量。
@@ -714,7 +689,8 @@ export default function AdminPage() {
               <input
                 className="field-input"
                 type="password"
-                autoFocus
+                autoComplete="current-password"
+                enterKeyHint="go"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -722,7 +698,7 @@ export default function AdminPage() {
               />
             </label>
             <div className="admin-row">
-              <span className="note-feedback" style={{ margin: 0 }}>
+              <span className="note-feedback" role="status" style={{ margin: 0 }}>
                 {loginFeedback}
               </span>
               <button className="admin-btn" type="submit" disabled={loginPending}>
@@ -817,7 +793,7 @@ export default function AdminPage() {
                     />
                   </label>
                   <div className="admin-row">
-                    <span className="note-feedback" style={{ margin: 0 }}>
+                    <span className="note-feedback" role="status" style={{ margin: 0 }}>
                       {profileFeedback}
                     </span>
                     <button className="admin-btn" type="submit" disabled={profilePending}>
@@ -831,7 +807,7 @@ export default function AdminPage() {
             {activeTab === "fragments" && (
               <div className="admin-tab-panel">
                 <div className="admin-sync-bar">
-                  <span className="note-feedback" style={{ margin: 0 }}>
+                  <span className="note-feedback" role="status" style={{ margin: 0 }}>
                     {syncFeedback}
                   </span>
                   <div className="admin-actions-inline">
@@ -949,7 +925,7 @@ export default function AdminPage() {
                     />
                   </label>
                   <div className="admin-row">
-                    <span className="note-feedback" style={{ margin: 0 }}>
+                    <span className="note-feedback" role="status" style={{ margin: 0 }}>
                       {fragFeedback}
                     </span>
                     <button className="admin-btn" type="submit" disabled={fragPending}>

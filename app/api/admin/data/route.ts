@@ -47,6 +47,10 @@ export async function GET() {
       .order("created_at", { ascending: false }),
   ]);
 
+  if (settingsRes.error || fragmentsRes.error || inboxRes.error) {
+    return NextResponse.json({ error: "后台数据暂时不可用" }, { status: 503 });
+  }
+
   const s = settingsRes.data;
   const settings = s
     ? {

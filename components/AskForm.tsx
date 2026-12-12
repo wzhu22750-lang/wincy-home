@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { buildReceiptUrl, notifyLetterSent, primeReceiptItem } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
 
-const LOCAL_STORAGE_KEY = "wincy_anonymous_inbox_v1";
+const MESSAGE_LIMIT = 500;
 
 export function AskForm() {
   const [content, setContent] = useState("");
@@ -63,11 +63,7 @@ export function AskForm() {
       };
 
       if (res.status === 503 && json.fallbackLocal) {
-        const existing = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || "[]");
-        existing.unshift({ content: text, source: "ask", createdAt: new Date().toISOString() });
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(existing));
-        setContent("");
-        setFeedback("已收到，谢谢你的字。");
+        setFeedback("暂时无法寄出，文字仍在输入框中，请稍后再试。");
         return;
       }
 
@@ -93,9 +89,14 @@ export function AskForm() {
       <form onSubmit={handleSubmit} autoComplete="off">
         <textarea
           className="ask-textarea"
-          maxLength={500}
+          maxLength={MESSAGE_LIMIT}
+          readOnly={submitting}
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(e) => {
+            setContent(e.target.value);
+            setFeedback("");
+            setJustSentToken(null);
+          }}
           placeholder="写下你想说的话……"
           aria-label="匿名提问输入框"
         />
@@ -114,6 +115,8 @@ export function AskForm() {
                   </button>
                 ) : null}
               </div>
+            ) : content.length > 0 ? (
+              <span>{content.length} / {MESSAGE_LIMIT}</span>
             ) : null}
           </div>
           <button className="note-submit" type="submit" disabled={submitting}>

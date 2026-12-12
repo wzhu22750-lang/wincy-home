@@ -12,7 +12,7 @@ import {
 } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
 
-const LOCAL_STORAGE_KEY = "wincy_anonymous_inbox_v1";
+const MESSAGE_LIMIT = 240;
 
 export function QuickNoteForm() {
   const [content, setContent] = useState("");
@@ -107,11 +107,7 @@ export function QuickNoteForm() {
       };
 
       if (res.status === 503 && json.fallbackLocal) {
-        const existing = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || "[]");
-        existing.unshift({ content: text, source: "home", createdAt: new Date().toISOString() });
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(existing));
-        setContent("");
-        setFeedback("已收到，谢谢你的字。");
+        setFeedback("暂时无法寄出，文字仍在输入框中，请稍后再试。");
         return;
       }
 
@@ -138,9 +134,14 @@ export function QuickNoteForm() {
           className="note-input"
           type="text"
           enterKeyHint="send"
-          maxLength={240}
+          maxLength={MESSAGE_LIMIT}
+          readOnly={submitting}
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(e) => {
+            setContent(e.target.value);
+            setFeedback("");
+            setJustSentToken(null);
+          }}
           placeholder="留一句不需要署名的字……"
           aria-label="留一句不需要署名的字"
         />
@@ -172,6 +173,8 @@ export function QuickNoteForm() {
               </>
             ) : null}
           </div>
+        ) : content.length >= MESSAGE_LIMIT - 40 ? (
+          <span>{content.length} / {MESSAGE_LIMIT}</span>
         ) : newReplyCount > 0 ? (
           <Link className="note-inbox-link is-unread" prefetch={true} href="/ask?tab=private">
             收到 {newReplyCount} 封新回信 · 点击查看 →

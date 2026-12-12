@@ -1534,6 +1534,72 @@ a:focus-visible {
     padding-top: 4px;
   }
 
+  /* Let long letters grow until they need their own scroll area. */
+  .ask-textarea,
+  .editor-textarea {
+    field-sizing: content;
+    max-height: 38svh;
+    resize: none;
+  }
+
+  .subpage:has(input:focus, textarea:focus) .subpage-sticky {
+    position: static;
+  }
+
+  .admin-nav .underline-tabs,
+  .inbox-subnav .underline-tabs,
+  .editor-style-bar .underline-tabs {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    align-items: stretch;
+  }
+
+  .admin-nav,
+  .inbox-subnav,
+  .editor-style-bar {
+    gap: 6px;
+    align-items: center;
+  }
+
+  .inbox-subnav {
+    flex-wrap: nowrap;
+  }
+
+  .inbox-subnav > button,
+  .editor-style-bar > button {
+    max-width: 4.5em;
+  }
+
+  .underline-tab,
+  .underline-tab.is-sm {
+    padding: 6px 0;
+    text-wrap: balance;
+  }
+
+  .admin-nav .back-btn {
+    justify-content: flex-end;
+  }
+
+  .ink-pad-header,
+  .ink-pad-group {
+    gap: 0;
+  }
+
+  .ink-pad-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ink-divider {
+    display: none;
+  }
+
+  .ink-pad-header > .ink-pad-group:last-child {
+    border-top: 1px solid var(--line);
+  }
+
   .admin-panel > .admin-row > .admin-btn {
     width: 100%;
   }
@@ -1545,16 +1611,30 @@ a:focus-visible {
 
   .visitor-letter-item,
   .inbox-card {
-    padding: 16px;
+    padding: 14px 12px;
   }
 
   .inbox-editor {
-    padding: 12px;
+    margin-inline: -8px;
+    padding: 10px 6px;
   }
 
   .editor-footer {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .inbox-count {
+    display: block;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 500px) and (pointer: coarse) {
+  .subpage-sticky {
+    position: static;
   }
 }
 

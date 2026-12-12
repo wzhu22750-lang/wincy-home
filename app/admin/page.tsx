@@ -643,9 +643,9 @@ export default function AdminPage() {
                       setInboxBanner("");
                     }}
                     options={[
-                      { key: "pending", label: `待回复 (${pendingInbox.length})` },
-                      { key: "private", label: `私密回信 (${privateInbox.length})` },
-                      { key: "public", label: `公开回信 (${publicInbox.length})` },
+                      { key: "pending", label: <>待回复 <span className="inbox-count">({pendingInbox.length})</span></> },
+                      { key: "private", label: <>私密回信 <span className="inbox-count">({privateInbox.length})</span></> },
+                      { key: "public", label: <>公开回信 <span className="inbox-count">({publicInbox.length})</span></> },
                     ]}
                   />
                   <button

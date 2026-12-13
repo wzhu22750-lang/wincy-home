@@ -455,12 +455,12 @@
     height: auto;
     overflow: visible;
     overflow-x: clip;
-    padding: 18px 20px max(56px, calc(28px + env(safe-area-inset-bottom)));
+    padding: 20px 22px max(60px, calc(32px + env(safe-area-inset-bottom)));
   }
 
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 36px;
+    row-gap: 44px;
     height: auto;
   }
 
@@ -469,30 +469,31 @@
   }
 
   .topBar {
-    margin-bottom: 16px;
+    margin-bottom: 18px;
   }
 
   .backHome,
   .topRight a {
     padding: 4px 0;
-    font-size: 13.5px;
+    font-size: 13px;
   }
 
   .header {
     gap: 14px;
-    padding-bottom: 16px;
+    padding-bottom: 18px;
   }
 
   .avatar {
-    width: 40px;
+    width: 38px;
   }
 
   .siteName {
-    font-size: 24px;
+    font-size: 23px;
   }
 
   .subtitle {
-    font-size: 12.5px;
+    font-size: 12px;
+    color: #8c8c8c;
   }
 
   .mobileNav {
@@ -500,7 +501,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 0;
+    padding: 10px 0;
     border-bottom: 1px solid #efefef;
     overflow-x: auto;
     scrollbar-width: none;
@@ -519,29 +520,35 @@
   }
 
   .filterRow {
-    padding: 14px 0 4px;
+    padding: 16px 0 6px;
   }
 
   .yearTab {
     padding: 6px 2px;
-    font-size: 14px;
+    font-size: 13.5px;
   }
 
   .scrollArea {
     overflow: visible;
-    padding: 18px 0 8px;
+    padding: 22px 0 8px;
     margin-right: 0;
   }
 
   .sidebar {
     height: auto;
     overflow: visible;
-    padding-top: 24px;
+    padding-top: 28px;
     padding-bottom: 0;
     border-top: 1px solid #ebebeb;
+    gap: 18px;
   }
 
-  .sidebar > hr:first-of-type {
+  .sidebar > hr:first-of-type,
+  .sideBlock {
+    display: none;
+  }
+
+  .sidebar > hr:nth-of-type(2) {
     display: none;
   }
 

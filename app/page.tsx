@@ -115,7 +115,10 @@ export default async function HomePage() {
             </section>
           )}
 
-          <section className="home-subblock" aria-labelledby="heading-otd">
+          <section
+            className={hasOnThisDay ? "home-subblock" : "home-subblock otd-block-empty"}
+            aria-labelledby="heading-otd"
+          >
             <h2 id="heading-otd" className="section-label">
               往年今日 / {todayMmDdDot}
             </h2>

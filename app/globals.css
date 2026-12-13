@@ -1494,8 +1494,8 @@ a:focus-visible {
    ========================================================================== */
 @media (max-width: 768px) {
   .page {
-    padding: clamp(24px, 4svh, 40px) clamp(16px, 5vw, 28px) 36px;
-    padding-bottom: max(36px, env(safe-area-inset-bottom));
+    padding: clamp(32px, 5.5svh, 52px) 24px 48px;
+    padding-bottom: max(48px, env(safe-area-inset-bottom));
     overflow-wrap: anywhere;
     justify-content: flex-start;
   }
@@ -1510,58 +1510,95 @@ a:focus-visible {
   }
 
   .header {
-    gap: 20px;
-    padding-bottom: 26px;
+    gap: 18px;
+    padding-bottom: 28px;
   }
 
   .avatar {
-    width: 64px;
+    width: 56px;
   }
 
   .site-name {
-    font-size: 32px;
+    font-size: 30px;
   }
 
   .meta-line {
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
   }
 
   .bio {
-    font-size: 15px;
+    font-size: 14.5px;
   }
 
   .location {
-    font-size: 13px;
+    font-size: 12.5px;
+    color: var(--faint);
   }
 
   .main-grid {
     grid-template-columns: minmax(0, 1fr);
     column-gap: 0;
-    row-gap: 30px;
-    padding-top: 26px;
+    row-gap: 40px;
+    padding-top: 32px;
   }
 
   .section-label {
-    margin-bottom: 12px;
+    font-size: 13px;
+    margin-bottom: 14px;
   }
 
   .now-list {
-    gap: 14px;
+    gap: 12px;
   }
 
   .now-list p {
-    font-size: 16px;
-    line-height: 1.85;
+    font-size: 15.5px;
+    line-height: 1.95;
+  }
+
+  .home-subblock {
+    margin-top: 30px;
+    padding-top: 24px;
+  }
+
+  .featured-title {
+    margin-bottom: 0;
+    font-size: 16.5px;
+  }
+
+  .featured-excerpt {
+    display: none;
+  }
+
+  .otd-block-empty {
+    display: none;
+  }
+
+  .otd-item:nth-child(n + 3) {
+    display: none;
+  }
+
+  .otd-text {
+    font-size: 14.5px;
   }
 
   .index-link {
-    padding: 13px 0;
-    font-size: 16px;
+    padding: 15px 0;
+    font-size: 15.5px;
   }
 
   .quick-note {
-    margin-top: 32px;
+    margin-top: 40px;
+  }
+
+  .fragment-list {
+    gap: 28px;
+  }
+
+  .fragment-text {
+    font-size: 15px;
+    line-height: 1.9;
   }
 
   .subpage-top {

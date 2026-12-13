@@ -1,3 +1,40 @@
+.filterRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobileCalToggle {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #7c7c7c;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 5px 2px;
+  cursor: pointer;
+}
+
+.mobileCalToggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mobileCalToggleOpen {
+  color: #111111;
+  font-weight: 500;
+}
+
+.mobileCalBox {
+  margin-top: 12px;
+  padding: 14px 16px 12px;
+  border: 1px solid #ececec;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
 .dateChip {
   display: inline-flex;
   align-items: center;
@@ -260,6 +297,25 @@
 }
 
 @media (max-width: 720px) {
+  .mobileCalToggle {
+    display: inline-flex;
+  }
+
+  .monthSelector select {
+    font-size: 16px;
+  }
+
+  .dayCell {
+    height: 38px;
+    font-size: 14px;
+  }
+
+  .dayNumber {
+    width: 31px;
+    height: 31px;
+    line-height: 31px;
+  }
+
   .feed {
     gap: 32px;
   }

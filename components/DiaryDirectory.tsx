@@ -14,6 +14,7 @@ import styles from "./DiaryDirectory.module.css";
 const icons = {
   lock: "M6 10h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0V7a4 4 0 1 1 8 0v3m-4 4v3",
   close: "M6 6l12 12m0-12L6 18",
+  cal: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
 };
 
 function Icon({ name }: { name: keyof typeof icons }) {
@@ -119,6 +120,7 @@ export function DiaryDirectory({
   const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>(() => years[0] ?? "all");
   const [selectedDate, setSelectedDate] = useState<string>("");
+  const [mobileCalOpen, setMobileCalOpen] = useState(false);
 
   useEffect(() => {
     const paramMonth = new URLSearchParams(window.location.search).get("month");
@@ -203,17 +205,28 @@ export function DiaryDirectory({
         </button>
       </nav>
 
-      {selectedDate && (
+      <div className={styles.filterRight}>
+        {selectedDate && (
+          <button
+            type="button"
+            className={styles.dateChip}
+            onClick={() => setSelectedDate("")}
+            aria-label="清除日期筛选"
+          >
+            <span>{selectedDate.replaceAll("-", ".")}</span>
+            <Icon name="close" />
+          </button>
+        )}
         <button
           type="button"
-          className={styles.dateChip}
-          onClick={() => setSelectedDate("")}
-          aria-label="清除日期筛选"
+          className={cls(styles.mobileCalToggle, mobileCalOpen && styles.mobileCalToggleOpen)}
+          aria-expanded={mobileCalOpen}
+          onClick={() => setMobileCalOpen((v) => !v)}
         >
-          <span>{selectedDate.replaceAll("-", ".")}</span>
-          <Icon name="close" />
+          <Icon name="cal" />
+          <span>{mobileCalOpen ? "收起" : "月历"}</span>
         </button>
-      )}
+      </div>
     </div>
   );
 
@@ -282,6 +295,24 @@ export function DiaryDirectory({
         ) : undefined
       }
       fixedTop={fixedTop}
+      hideSidebarTopOnMobile={true}
+      mobileTopExtra={
+        mobileCalOpen ? (
+          <div className={styles.mobileCalBox}>
+            <DiaryCalendar
+              entries={entries}
+              today={today}
+              month={calendarMonth}
+              selectedDate={selectedDate}
+              onChangeMonth={setCalendarMonth}
+              onSelectDate={(date) => {
+                handleSelectDate(date);
+                setMobileCalOpen(false);
+              }}
+            />
+          </div>
+        ) : undefined
+      }
       sidebarTop={
         <DiaryCalendar
           entries={entries}

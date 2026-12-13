@@ -166,6 +166,7 @@ function Reader({
           random ? <DiaryLink href={"/diary/" + random}>随便翻一页</DiaryLink> : undefined
         }
         onCurrentNavClick={() => openDiary(back)}
+        hideSidebarTopOnMobile={true}
         sidebarTop={
           <DiaryCalendar
             entries={entries}

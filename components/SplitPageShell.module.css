@@ -369,6 +369,75 @@
   user-select: none;
 }
 
+/* Mobile-only slots (hidden on desktop) */
+.mobileNav,
+.mobileTopExtra {
+  display: none;
+}
+
+.mobileNavLink {
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: #8c8c8c;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.mobileNavCurrent {
+  color: #111111;
+  font-weight: 600;
+}
+
+.desktopOnly {
+  display: block;
+}
+
+/* Mobile collapsible ask drawer */
+.mobileAskDrawer {
+  margin-top: 16px;
+  border: 1px solid #ececec;
+  border-radius: 4px;
+  padding: 10px 14px;
+  background: #fafafa;
+}
+
+.mobileAskDrawer summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: #222222;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+
+.mobileAskDrawer summary::-webkit-details-marker {
+  display: none;
+}
+
+.mobileAskDrawer summary::after {
+  content: "+";
+  color: #7c7c7c;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.mobileAskDrawer[open] summary {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ebebeb;
+}
+
+.mobileAskDrawer[open] summary::after {
+  content: "−";
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .wrapper {
@@ -385,12 +454,13 @@
   .wrapper {
     height: auto;
     overflow: visible;
-    padding: 20px 20px 56px;
+    overflow-x: clip;
+    padding: 18px 20px max(56px, calc(28px + env(safe-area-inset-bottom)));
   }
 
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 40px;
+    row-gap: 36px;
     height: auto;
   }
 
@@ -399,7 +469,13 @@
   }
 
   .topBar {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
+  }
+
+  .backHome,
+  .topRight a {
+    padding: 4px 0;
+    font-size: 13.5px;
   }
 
   .header {
@@ -419,18 +495,66 @@
     font-size: 12.5px;
   }
 
+  .mobileNav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #efefef;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mobileNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobileTopExtra {
+    display: block;
+  }
+
+  .desktopOnly {
+    display: none;
+  }
+
+  .filterRow {
+    padding: 14px 0 4px;
+  }
+
+  .yearTab {
+    padding: 6px 2px;
+    font-size: 14px;
+  }
+
   .scrollArea {
     overflow: visible;
-    padding: 20px 0 8px;
+    padding: 18px 0 8px;
     margin-right: 0;
   }
 
   .sidebar {
     height: auto;
     overflow: visible;
-    padding-top: 28px;
+    padding-top: 24px;
     padding-bottom: 0;
     border-top: 1px solid #ebebeb;
+  }
+
+  .sidebar > hr:first-of-type {
+    display: none;
+  }
+
+  .sideLink {
+    padding: 9px 0;
+    font-size: 15px;
+  }
+
+  /* Prevent iOS Safari zoom on input focus */
+  .sideQuickNote :global(.note-input),
+  .sideAskForm :global(.ask-textarea),
+  .mobileAskDrawer :global(.ask-textarea) {
+    font-size: 16px;
   }
 }
 

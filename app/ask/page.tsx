@@ -46,17 +46,28 @@ export default async function AskPage() {
 
       <p className={shell.sideMuted}>已公开 {qaList.length} 封回信</p>
 
-      <hr className={shell.sideDivider} />
+      <div className={shell.desktopOnly}>
+        <hr className={shell.sideDivider} />
 
-      <section className={shell.sideBlock} aria-labelledby="ask-compose-heading">
-        <h2 id="ask-compose-heading" className={shell.sideLabel}>
-          匿名提问 / Ask
-        </h2>
-        <div className={shell.sideAskForm}>
-          <AskForm />
-        </div>
-      </section>
+        <section className={shell.sideBlock} aria-labelledby="ask-compose-heading">
+          <h2 id="ask-compose-heading" className={shell.sideLabel}>
+            匿名提问 / Ask
+          </h2>
+          <div className={shell.sideAskForm}>
+            <AskForm />
+          </div>
+        </section>
+      </div>
     </>
+  );
+
+  const mobileAskDrawer = (
+    <details className={shell.mobileAskDrawer}>
+      <summary>写一封匿名来信</summary>
+      <div className={shell.sideAskForm}>
+        <AskForm />
+      </div>
+    </details>
   );
 
   return (
@@ -65,6 +76,7 @@ export default async function AskPage() {
       subtitlePrefix="匿名提问箱 / Ask"
       settings={settings}
       ariaLabel="匿名提问箱"
+      mobileTopExtra={mobileAskDrawer}
       sidebarBottom={sidebarBottom}
     >
       <Suspense fallback={publicQAFallback}>

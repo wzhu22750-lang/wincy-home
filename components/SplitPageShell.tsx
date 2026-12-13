@@ -14,9 +14,11 @@ interface SplitPageShellProps {
   backLink?: ReactNode;
   topRight?: ReactNode;
   fixedTop?: ReactNode;
+  mobileTopExtra?: ReactNode;
   children: ReactNode;
   sidebarTop?: ReactNode;
   sidebarBottom?: ReactNode;
+  hideSidebarTopOnMobile?: boolean;
   onCurrentNavClick?: () => void;
   scrollRef?: RefObject<HTMLDivElement | null>;
   ariaLabel: string;
@@ -29,9 +31,11 @@ export function SplitPageShell({
   backLink,
   topRight,
   fixedTop,
+  mobileTopExtra,
   children,
   sidebarTop,
   sidebarBottom,
+  hideSidebarTopOnMobile = false,
   onCurrentNavClick,
   scrollRef,
   ariaLabel,
@@ -81,7 +85,50 @@ export function SplitPageShell({
 
             <hr className={styles.divider} />
 
+            {/* Mobile-only quick navigation bar */}
+            <nav className={styles.mobileNav} aria-label="站内导航">
+              {navItems.map((item) => {
+                const isCurrent = item.key === activeNav;
+                return isCurrent && onCurrentNavClick ? (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`${styles.mobileNavLink} ${styles.mobileNavCurrent}`}
+                    onClick={onCurrentNavClick}
+                  >
+                    {item.label}
+                  </button>
+                ) : (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    prefetch={true}
+                    className={
+                      isCurrent
+                        ? `${styles.mobileNavLink} ${styles.mobileNavCurrent}`
+                        : styles.mobileNavLink
+                    }
+                    aria-current={isCurrent ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+              <a
+                className={styles.mobileNavLink}
+                href={settings.xUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                X ↗
+              </a>
+            </nav>
+
             {fixedTop}
+
+            {mobileTopExtra ? (
+              <div className={styles.mobileTopExtra}>{mobileTopExtra}</div>
+            ) : null}
           </div>
 
           <div ref={scrollRef} className={styles.scrollArea}>
@@ -92,13 +139,16 @@ export function SplitPageShell({
         {/* Right column: fixed navigation sidebar */}
         <aside className={styles.sidebar} aria-label="侧边导航栏">
           {sidebarTop ? (
-            <>
+            <div className={hideSidebarTopOnMobile ? styles.desktopOnly : undefined}>
               {sidebarTop}
               <hr className={styles.sideDivider} />
-            </>
+            </div>
           ) : null}
 
-          <section className={styles.sideBlock} aria-labelledby="split-index-heading">
+          <section
+            className={`${styles.sideBlock} ${styles.desktopOnly}`}
+            aria-labelledby="split-index-heading"
+          >
             <h2 id="split-index-heading" className={styles.sideLabel}>
               索引 / Index
             </h2>

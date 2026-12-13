@@ -186,6 +186,33 @@
   border: 1px solid #e6e6e6;
   border-radius: 4px;
   background: #fafafa;
+  animation: unlockBoxIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes unlockBoxIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.entryUnlockBloom {
+  animation: entryBloom 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes entryBloom {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .unlockHead {
@@ -361,6 +388,36 @@
   margin: 0 -4px;
 }
 
+.calendarSlideNext {
+  animation: calSlideNext 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.calendarSlidePrev {
+  animation: calSlidePrev 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes calSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes calSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .weekday {
   font-size: 12px;
   line-height: 26px;
@@ -508,7 +565,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .entryTitle,
-  .dayNumber {
+  .dayNumber,
+  .unlockBox,
+  .entryUnlockBloom,
+  .calendarSlideNext,
+  .calendarSlidePrev {
+    animation: none;
     transition: none;
   }
 }

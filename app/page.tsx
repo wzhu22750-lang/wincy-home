@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MorphAvatar } from "@/components/MorphAvatar";
+import { MorphAvatar, MorphName } from "@/components/MorphAvatar";
 import { QuickNoteForm } from "@/components/QuickNoteForm";
 import { getFragments, getSiteSettings } from "@/lib/data";
 import { directory, getFeaturedDiary } from "@/lib/diary-server";
@@ -59,7 +59,7 @@ export default async function HomePage() {
       <header className="header">
         <MorphAvatar className="avatar" alt={settings.name} fetchPriority="high" />
         <div className="identity">
-          <h1 className="site-name">{settings.name}</h1>
+          <MorphName className="site-name">{settings.name}</MorphName>
           <div className="meta-line">
             <p className="bio">{settings.bio}</p>
             <p className="location">{settings.location}</p>

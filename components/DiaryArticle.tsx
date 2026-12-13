@@ -1,11 +1,56 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { consumeDiaryTitleRect } from "@/lib/diary-morph";
 import type { DiaryEntry } from "@/lib/diary-types";
 import styles from "./DiaryArticle.module.css";
 
 export function DiaryArticle({ entry, children }: { entry: DiaryEntry; children?: ReactNode }) {
-  const { date, place, weather, title, body, image, ink, time } = entry;
+  const { id, date, place, weather, title, body, image, ink, time } = entry;
   const [y, m, d] = date.split("-").map(Number);
   const day = "日一二三四五六"[new Date(date + "T12:00:00Z").getUTCDay()];
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!id) return;
+    const prev = consumeDiaryTitleRect(id);
+    if (!prev || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const h1 = titleRef.current;
+    if (h1) {
+      const next = h1.getBoundingClientRect();
+      if (next.width > 0 && next.height > 0) {
+        const dx = prev.left - next.left;
+        const dy = prev.top - next.top;
+        const scale = Math.max(0.65, Math.min(1.4, prev.height / next.height));
+        h1.style.transformOrigin = "0 0";
+        h1.style.willChange = "transform";
+        const anim = h1.animate(
+          [
+            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
+            { transform: "translate3d(0, 0, 0) scale(1)" },
+          ],
+          { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+        anim.onfinish = () => {
+          h1.style.willChange = "";
+        };
+      }
+    }
+
+    const content = contentRef.current;
+    if (content) {
+      content.animate(
+        [
+          { opacity: 0, transform: "translate3d(0, 8px, 0)" },
+          { opacity: 1, transform: "translate3d(0, 0, 0)" },
+        ],
+        { duration: 300, delay: 50, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
+      );
+    }
+  }, [id]);
+
   return (
     <article className={styles.article}>
       <header>
@@ -15,24 +60,26 @@ export function DiaryArticle({ entry, children }: { entry: DiaryEntry; children?
           </time>
         )}
         <div>{[place, weather].filter(Boolean).join(" · ")}</div>
-        {title && <h1>{title}</h1>}
+        {title && <h1 ref={titleRef}>{title}</h1>}
       </header>
-      {body
-        .trim()
-        .split(/\n{2,}/)
-        .filter(Boolean)
-        .map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
-      {image && <img src={image} alt="日记配图" />}
-      {ink && (
-        <svg viewBox={`0 ${ink.y} ${ink.w} ${ink.h}`} role="img" aria-label="亲笔手写">
-          {ink.paths.map((path, i) => (
-            <path key={i} d={path} fill="currentColor" />
+      <div ref={contentRef}>
+        {body
+          .trim()
+          .split(/\n{2,}/)
+          .filter(Boolean)
+          .map((p, i) => (
+            <p key={i}>{p}</p>
           ))}
-        </svg>
-      )}
-      {children}
+        {image && <img src={image} alt="日记配图" />}
+        {ink && (
+          <svg viewBox={`0 ${ink.y} ${ink.w} ${ink.h}`} role="img" aria-label="亲笔手写">
+            {ink.paths.map((path, i) => (
+              <path key={i} d={path} fill="currentColor" />
+            ))}
+          </svg>
+        )}
+        {children}
+      </div>
       <footer>
         <span>Wincy</span>
         <time>{time}</time>

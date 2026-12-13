@@ -6,37 +6,34 @@ interface SavedRect {
   left: number;
   top: number;
   width: number;
+  height: number;
   ts: number;
 }
 
-let savedAvatarRect: SavedRect | null = null;
+const savedRects = new Map<string, SavedRect>();
 
-export function MorphAvatar({
-  className,
-  alt,
-  fetchPriority,
-}: {
-  className?: string;
-  alt: string;
-  fetchPriority?: "high" | "low" | "auto";
-}) {
-  const imgRef = useRef<HTMLImageElement>(null);
+function useFlipMorph<T extends HTMLElement>(slot: string) {
+  const ref = useRef<T>(null);
 
   useLayoutEffect(() => {
-    const img = imgRef.current;
-    if (!img) return;
+    const el = ref.current;
+    if (!el) return;
 
     const recordRect = () => {
-      const r = img.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        savedAvatarRect = { left: r.left, top: r.top, width: r.width, ts: Date.now() };
+        savedRects.set(slot, {
+          left: r.left,
+          top: r.top,
+          width: r.width,
+          height: r.height,
+          ts: Date.now(),
+        });
       }
     };
 
-    // Animate from previous page's avatar position if recently captured.
-    // Only the visible avatar (width > 0) consumes the saved rect.
-    const prev = savedAvatarRect;
-    const next = img.getBoundingClientRect();
+    const prev = savedRects.get(slot);
+    const next = el.getBoundingClientRect();
     if (
       prev &&
       next.width > 0 &&
@@ -44,14 +41,14 @@ export function MorphAvatar({
       Date.now() - prev.ts < 3000 &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      savedAvatarRect = null;
+      savedRects.delete(slot);
       const dx = prev.left - next.left;
       const dy = prev.top - next.top;
-      const scale = prev.width / next.width;
+      const scale = prev.height / next.height;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || Math.abs(scale - 1) > 0.02) {
-        img.style.transformOrigin = "0 0";
-        img.style.willChange = "transform";
-        const anim = img.animate(
+        el.style.transformOrigin = "0 0";
+        el.style.willChange = "transform";
+        const anim = el.animate(
           [
             { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
             { transform: "translate3d(0, 0, 0) scale(1)" },
@@ -62,12 +59,11 @@ export function MorphAvatar({
           },
         );
         anim.onfinish = () => {
-          img.style.willChange = "";
+          el.style.willChange = "";
         };
       }
     }
 
-    // Record current avatar rect on any internal link click (zero navigation blocking)
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest("a[href^='/']")) {
@@ -78,7 +74,21 @@ export function MorphAvatar({
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, { capture: true });
     };
-  }, []);
+  }, [slot]);
+
+  return ref;
+}
+
+export function MorphAvatar({
+  className,
+  alt,
+  fetchPriority,
+}: {
+  className?: string;
+  alt: string;
+  fetchPriority?: "high" | "low" | "auto";
+}) {
+  const imgRef = useFlipMorph<HTMLImageElement>("wincy-avatar");
 
   return (
     <picture>
@@ -95,5 +105,29 @@ export function MorphAvatar({
         decoding="async"
       />
     </picture>
+  );
+}
+
+export function MorphName({
+  as = "h1",
+  className,
+  children,
+}: {
+  as?: "h1" | "span";
+  className?: string;
+  children: string;
+}) {
+  const ref = useFlipMorph<HTMLHeadingElement>("wincy-name");
+  if (as === "span") {
+    return (
+      <span ref={ref} className={className} style={{ display: "inline-block" }}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <h1 ref={ref} className={className}>
+      {children}
+    </h1>
   );
 }

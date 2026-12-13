@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode, RefObject } from "react";
 import type { SiteSettings } from "@/lib/types";
-import { MorphAvatar } from "./MorphAvatar";
+import { MorphAvatar, MorphName } from "./MorphAvatar";
 import styles from "./SplitPageShell.module.css";
 
 export type ActiveNavKey = "diary" | "fragments" | "ask";
@@ -69,7 +69,7 @@ export function SplitPageShell({
             <header className={styles.header}>
               <MorphAvatar className={styles.avatar} alt={settings.name} />
               <div className={styles.identity}>
-                <h1 className={styles.siteName}>{settings.name}</h1>
+                <MorphName className={styles.siteName}>{settings.name}</MorphName>
                 <p className={styles.subtitle}>{subtitle}</p>
               </div>
             </header>
@@ -94,7 +94,9 @@ export function SplitPageShell({
               <div className={styles.mobileIdentity}>
                 <MorphAvatar className={styles.mobileAvatar} alt={settings.name} />
                 <div className={styles.mobileIdentityText}>
-                  <span className={styles.mobileSiteName}>{settings.name}</span>
+                  <MorphName as="span" className={styles.mobileSiteName}>
+                    {settings.name}
+                  </MorphName>
                   {settings.bio ? (
                     <span className={styles.mobileBio}>{settings.bio}</span>
                   ) : null}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { captureDiaryTitleRect } from "@/lib/diary-morph";
 import type { DiaryListing, PublicDiary } from "@/lib/diary-types";
 import type { SiteSettings } from "@/lib/types";
 import { DiaryCalendar } from "./DiaryCalendar";
@@ -69,7 +70,14 @@ function getPreviewParagraphs(body: string): string[] {
   });
 }
 
-function PublicEntryCard({ entry }: { entry: PublicDiary }) {
+function PublicEntryCard({
+  entry,
+  bloomDelay,
+}: {
+  entry: PublicDiary;
+  bloomDelay?: number;
+}) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const meta = [
     entry.date.replaceAll("-", "."),
     entry.place?.trim(),
@@ -80,18 +88,25 @@ function PublicEntryCard({ entry }: { entry: PublicDiary }) {
   const paragraphs = getPreviewParagraphs(entry.body);
 
   return (
-    <article className={styles.entry}>
-      <DiaryLink className={styles.entryLink} href={`/diary/${entry.id}`}>
-        <div className={styles.entryMeta}>{meta}</div>
-        <h2 className={styles.entryTitle}>{entry.title || "无题"}</h2>
-        {paragraphs.length > 0 && (
-          <div className={styles.entryExcerpt}>
-            {paragraphs.map((text, idx) => (
-              <p key={idx}>{text}</p>
-            ))}
-          </div>
-        )}
-      </DiaryLink>
+    <article
+      className={cls(styles.entry, bloomDelay !== undefined && styles.entryUnlockBloom)}
+      style={bloomDelay !== undefined ? { animationDelay: `${bloomDelay}ms` } : undefined}
+    >
+      <div onPointerDown={() => captureDiaryTitleRect(entry.id, titleRef.current)}>
+        <DiaryLink className={styles.entryLink} href={`/diary/${entry.id}`}>
+          <div className={styles.entryMeta}>{meta}</div>
+          <h2 ref={titleRef} className={styles.entryTitle}>
+            {entry.title || "无题"}
+          </h2>
+          {paragraphs.length > 0 && (
+            <div className={styles.entryExcerpt}>
+              {paragraphs.map((text, idx) => (
+                <p key={idx}>{text}</p>
+              ))}
+            </div>
+          )}
+        </DiaryLink>
+      </div>
     </article>
   );
 }
@@ -150,6 +165,7 @@ export function DiaryDirectory({
   const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [justUnlocked, setJustUnlocked] = useState(false);
 
   function openUnlockPrompt() {
     setUnlockOpen(true);
@@ -177,6 +193,8 @@ export function DiaryDirectory({
       setPassword("");
       setUnlockOpen(false);
       await onUnlocked();
+      setJustUnlocked(true);
+      window.setTimeout(() => setJustUnlocked(false), 900);
     } catch {
       setUnlockError("网络异常，请稍后再试。");
     } finally {
@@ -502,7 +520,13 @@ export function DiaryDirectory({
                 onRequestUnlock={openUnlockPrompt}
               />
             ) : (
-              <PublicEntryCard key={entry.id} entry={entry} />
+              <PublicEntryCard
+                key={entry.id}
+                entry={entry}
+                bloomDelay={
+                  justUnlocked && entry.wasLocked ? Math.min(idx * 25, 220) : undefined
+                }
+              />
             ),
           )
         )}

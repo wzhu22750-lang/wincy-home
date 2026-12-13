@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./DiaryDirectory.module.css";
 
 const icons = {
@@ -86,6 +86,16 @@ export function DiaryCalendar<T extends CalendarEntry>({
     return map;
   }, [entries, month]);
 
+  const prevMonthRef = useRef(month);
+  const [slideDir, setSlideDir] = useState<"prev" | "next" | null>(null);
+
+  useEffect(() => {
+    if (prevMonthRef.current !== month) {
+      setSlideDir(month > prevMonthRef.current ? "next" : "prev");
+      prevMonthRef.current = month;
+    }
+  }, [month]);
+
   const [calYear, calMonthNum] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(calYear, calMonthNum, 0)).getUTCDate();
   const firstDayOffset = (dayOfWeek(`${month}-01`) + 6) % 7;
@@ -129,7 +139,14 @@ export function DiaryCalendar<T extends CalendarEntry>({
         </div>
       </div>
 
-      <div className={styles.calendarGrid}>
+      <div
+        key={month}
+        className={cls(
+          styles.calendarGrid,
+          slideDir === "next" && styles.calendarSlideNext,
+          slideDir === "prev" && styles.calendarSlidePrev,
+        )}
+      >
         {["一", "二", "三", "四", "五", "六", "日"].map((wd) => (
           <span key={wd} className={styles.weekday}>
             {wd}

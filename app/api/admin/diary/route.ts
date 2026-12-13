@@ -78,6 +78,36 @@ async function handle(req: NextRequest) {
       return respond({ ok: true });
     }
 
+    if (req.method === "PATCH") {
+      if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
+        return fail("请使用 JSON", 415);
+      const body = (await req.json()) as { id?: unknown; revision?: unknown; mode?: unknown };
+      const targetId = typeof body.id === "string" ? body.id : "";
+      const targetRev = typeof body.revision === "number" ? body.revision : -1;
+      const targetMode = typeof body.mode === "string" ? body.mode : "";
+      if (
+        !diaryId.test(targetId) ||
+        !Number.isSafeInteger(targetRev) ||
+        targetRev < 1 ||
+        !["public", "locked", "private", "draft"].includes(targetMode)
+      ) {
+        return fail("切换可见性参数无效");
+      }
+      const { data, error } = await db
+        .from("diary_entries")
+        .update({ mode: targetMode, revision: targetRev + 1 })
+        .eq("id", targetId)
+        .eq("revision", targetRev)
+        .select("id,mode,revision")
+        .maybeSingle();
+      if (error) return unavailable();
+      if (!data) return conflict();
+      revalidateTag(CACHE_TAG_DIARY);
+      revalidatePath("/diary");
+      revalidatePath(`/diary/${targetId}`);
+      return respond({ entry: data });
+    }
+
     if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
       return fail("请使用 JSON", 415);
     if (Number(req.headers.get("content-length")) > 4000000)
@@ -117,4 +147,4 @@ async function handle(req: NextRequest) {
   }
 }
 
-export { handle as GET, handle as POST, handle as DELETE, handle as PUT };
+export { handle as GET, handle as POST, handle as DELETE, handle as PUT, handle as PATCH };

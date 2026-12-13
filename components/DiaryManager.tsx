@@ -32,12 +32,12 @@ function blankEntry(): DiaryEntry {
   };
 }
 
-async function request<T>(params = "", method = "GET", entry?: DiaryEntry): Promise<T> {
+async function request<T>(params = "", method = "GET", body?: object): Promise<T> {
   const response = await fetch("/api/admin/diary" + params, {
     method,
     cache: "no-store",
-    headers: entry ? { "Content-Type": "application/json" } : undefined,
-    body: entry ? JSON.stringify(entry) : undefined,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json().catch(() => null);
   if (response.status === 401) throw new Error("登录已过期，请在新标签页登录后重试。");
@@ -84,6 +84,7 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
   const [feedback, setFeedback] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [modeFilter, setModeFilter] = useState<"all" | "public" | "locked" | "private">("all");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,6 +179,34 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
       setFeedback(message(error));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function quickSetMode(row: DiarySummary, nextMode: "public" | "locked" | "private") {
+    if (!library || row.mode === nextMode || togglingId) return;
+    setTogglingId(row.id);
+    setFeedback("");
+    try {
+      const { entry: updated } = await request<{
+        entry: { id: string; mode: DiaryEntry["mode"]; revision: number };
+      }>("", "PATCH", { id: row.id, revision: row.revision, mode: nextMode });
+      setLibrary((prev) =>
+        prev
+          ? {
+              ...prev,
+              entries: prev.entries.map((item) =>
+                item.id === updated.id
+                  ? { ...item, mode: updated.mode, revision: updated.revision }
+                  : item,
+              ),
+            }
+          : prev,
+      );
+      setFeedback(`已将《${row.title || row.date}》设为${modes[updated.mode]}`);
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setTogglingId(null);
     }
   }
 
@@ -285,20 +314,45 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
       )}
       {filteredEntries.map((row) => {
         const meta = [row.place?.trim(), row.weather?.trim()].filter(Boolean).join(" · ");
+        const isBusy = togglingId === row.id;
         return (
-          <button
-            className={styles.item}
-            key={row.id}
-            onClick={() => open(row.id)}
-            disabled={loading}
-          >
-            <time dateTime={row.date}>{row.date.replaceAll("-", ".")}</time>
-            <span className={styles.itemMain}>
-              <span className={styles.itemTitle}>{row.title || "无题"}</span>
-              {meta && <span className={styles.itemMeta}>{meta}</span>}
-            </span>
-            <small>{modes[row.mode]}</small>
-          </button>
+          <div className={styles.item} key={row.id}>
+            <button
+              type="button"
+              className={styles.itemBtn}
+              onClick={() => open(row.id)}
+              disabled={loading}
+            >
+              <time dateTime={row.date}>{row.date.replaceAll("-", ".")}</time>
+              <span className={styles.itemMain}>
+                <span className={styles.itemTitle}>{row.title || "无题"}</span>
+                {meta && <span className={styles.itemMeta}>{meta}</span>}
+              </span>
+            </button>
+            <div className={styles.quickModes} role="group" aria-label="快捷切换可见性">
+              {(
+                [
+                  ["public", "公开"],
+                  ["locked", "留锁"],
+                  ["private", "隐藏"],
+                ] as const
+              ).map(([modeKey, label]) => {
+                const active = row.mode === modeKey;
+                return (
+                  <button
+                    key={modeKey}
+                    type="button"
+                    className={active ? styles.modePillActive : styles.modePill}
+                    aria-pressed={active}
+                    disabled={loading || isBusy || active}
+                    onClick={() => void quickSetMode(row, modeKey)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         );
       })}
     </section>

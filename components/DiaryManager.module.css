@@ -7,7 +7,7 @@
 }
 .wrap a,
 .nav button,
-.item,
+.itemBtn,
 .resume,
 .link,
 .filterBtn,
@@ -160,18 +160,27 @@
   border: 1px solid #ebebeb;
 }
 .item {
-  display: grid;
-  grid-template-columns: 102px minmax(0, 1fr) auto;
-  align-items: baseline;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
 }
-.item time,
+.itemBtn {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 16px;
+  text-align: left;
+}
+.itemBtn time,
 .item small,
 .secondary {
   color: #8c8c8c;
   font-size: 13px;
 }
-.item time {
+.itemBtn time {
   font-variant-numeric: tabular-nums;
 }
 .itemMain {
@@ -186,13 +195,44 @@
   color: #111111;
   line-height: 1.45;
 }
-.item:hover .itemTitle {
+.itemBtn:hover .itemTitle {
   opacity: 0.7;
 }
 .itemMeta {
   font-size: 12.5px;
   color: #8c8c8c;
   letter-spacing: 0.02em;
+}
+.quickModes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.modePill,
+.modePillActive {
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.modePill {
+  border: 1px solid #e6e6e6;
+  background: transparent;
+  color: #8c8c8c;
+}
+.modePill:hover:not(:disabled) {
+  border-color: #111111;
+  color: #111111;
+}
+.modePillActive {
+  border: 1px solid #111111;
+  background: #111111;
+  color: #ffffff;
+  opacity: 1 !important;
 }
 .paper {
   min-width: 0;
@@ -282,15 +322,23 @@
     font-size: 24px;
   }
   .item {
+    flex-direction: column;
+    align-items: stretch;
     gap: 10px;
-    grid-template-columns: 82px minmax(0, 1fr) auto;
+  }
+  .itemBtn {
+    gap: 10px;
+    grid-template-columns: 82px minmax(0, 1fr);
   }
   .itemTitle {
     font-size: 16px;
   }
-  .item time,
+  .itemBtn time,
   .item small {
     font-size: 12px;
+  }
+  .quickModes {
+    padding-left: 92px;
   }
   .paper {
     margin-top: 32px;

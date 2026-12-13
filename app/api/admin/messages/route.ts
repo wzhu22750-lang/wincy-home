@@ -45,6 +45,13 @@ export async function PATCH(req: NextRequest) {
   const isPublic = Boolean(body.isPublic) && Boolean(serializedAnswer);
   const answeredAt = serializedAnswer ? new Date().toISOString() : null;
 
+  if (isPublic) {
+    const { data: letter, error: readError } = await supabase.from("messages")
+      .select("*").eq("id", body.id).maybeSingle();
+    if (readError || !letter) return NextResponse.json({error:"留言不可用"}, {status:404});
+    if (letter.diary_date) return NextResponse.json({error:"日记回信只能私密回复"}, {status:400});
+  }
+
   const { error } = await supabase
     .from("messages")
     .update({

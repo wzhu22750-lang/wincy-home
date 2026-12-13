@@ -1652,3 +1652,10 @@ a:focus-visible {
     transition-duration: 0.01ms;
   }
 }
+
+/* 日记目录、阅读和编辑页各自控制正文宽度。 */
+.page:has(.diary-page) {
+  max-width: none;
+  padding: 0;
+  justify-content: flex-start;
+}

@@ -35,6 +35,8 @@ export interface InboxMessage {
   answered_at: string | null;
   created_at: string;
   receipt_token?: string;
+  diary_id?: string | null;
+  diary_date?: string | null;
 }
 
 export interface VisitorReceiptItem {

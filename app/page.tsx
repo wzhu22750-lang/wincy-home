@@ -52,6 +52,12 @@ export default async function HomePage() {
           </h2>
           <ul className="index-list">
             <li className="index-item">
+              <Link className="index-link" prefetch={false} href="/diary">
+                <span>日记本</span>
+                <span className="arrow" aria-hidden="true">→</span>
+              </Link>
+            </li>
+            <li className="index-item">
               <Link className="index-link" prefetch={true} href="/fragments">
                 <span>碎碎念归档</span>
                 <span className="arrow" aria-hidden="true">

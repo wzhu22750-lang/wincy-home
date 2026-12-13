@@ -1,0 +1,491 @@
+.directory {
+  --line: #dfdfdc;
+  --muted: #676764;
+  --serif:
+    "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", serif;
+  --num: Georgia, "Times New Roman", serif;
+  --hand:
+    "Snell Roundhand", "Segoe Script", "Bradley Hand", "Kaiti SC", "Caveat",
+    cursive;
+  color: #181817;
+  font: 16px/1.75 var(--serif);
+  width: min(990px, 89%);
+  margin: auto;
+  padding-bottom: 70px;
+}
+.directory :where(h1, h2, p) {
+  font-weight: 400;
+  margin: 0;
+}
+.directory :where(button, input, select) {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.directory :where(button, select) {
+  cursor: pointer;
+}
+.directory :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+.directory :where(button, a) {
+  line-height: 1.5;
+}
+.directory .monthbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.directory :where(button:not(:disabled), a):hover {
+  color: #777;
+}
+.directory :focus-visible {
+  outline: 1px dashed #333;
+  outline-offset: 4px;
+}
+.directory input {
+  width: 100%;
+  min-width: 0;
+}
+.directory svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.row,
+.between,
+.icon,
+.brand,
+.nav,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.between,
+.nav {
+  justify-content: space-between;
+}
+.nav {
+  height: 90px;
+  font-size: 15px;
+}
+.actions {
+  gap: 24px;
+}
+.brand {
+  font: 26px var(--num);
+  gap: 12px;
+}
+.brand img {
+  width: 33px;
+  height: 47px;
+}
+.icon {
+  justify-content: center;
+  min-height: 36px;
+}
+.nav .solid {
+  background: #1b1b19;
+  color: white;
+  padding: 8px 19px;
+  border-radius: 3px;
+  font-size: 15px;
+}
+.nav .solid:hover {
+  background: #41413f;
+  color: white;
+}
+.sub {
+  color: var(--muted);
+  font-size: 14px;
+}
+.rule {
+  border-bottom: 1px solid var(--line);
+}
+.hero {
+  isolation: isolate;
+  height: 204px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 4px 0 43px;
+}
+.hero canvas {
+  width: 65%;
+  position: absolute;
+  right: -2%;
+  bottom: 13px;
+  z-index: -1;
+}
+.hero h1 {
+  font-size: 43px;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.hero p {
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  color: #5d5d59;
+  margin-top: 11px;
+}
+.script {
+  font: italic 35px/1 var(--hand);
+  letter-spacing: 0;
+  color: #595956;
+  display: inline-block;
+  transform: rotate(-8deg);
+  margin-left: 16px;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: 27% 1fr;
+  gap: 9%;
+}
+.side {
+  align-self: start;
+  position: sticky;
+  top: 30px;
+}
+.monthbar,
+.tools {
+  min-height: 44px;
+  padding-bottom: 13px;
+}
+.monthbar {
+  font-size: 19px;
+  position: relative;
+}
+.monthbar button {
+  min-width: 30px;
+}
+.monthbar .row {
+  gap: 3px;
+}
+.monthbar select {
+  appearance: none;
+  width: 100%;
+  padding-right: 20px;
+}
+.selector {
+  position: relative;
+}
+.selector svg {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  width: 14px;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  row-gap: 6px;
+  font: 16px var(--num);
+  margin: 6px -4px 27px;
+}
+.cal small {
+  font: 13px/35px var(--serif);
+  color: #747472;
+}
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 35px;
+}
+.day span {
+  width: 29px;
+  line-height: 29px;
+  border-radius: 50%;
+}
+.day:not(:disabled):hover span {
+  background: #eee;
+  color: black;
+}
+.day:disabled {
+  color: #999;
+  cursor: default;
+}
+.day.current {
+  cursor: default;
+}
+.day.current:not(:disabled) {
+  cursor: pointer;
+}
+.day:not(:disabled):after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  width: 4px;
+  height: 4px;
+  background: #222;
+  border-radius: 50%;
+}
+.day.current span,
+.day.current:hover span {
+  background: #191919;
+  color: white;
+}
+.day.current:after {
+  display: none;
+}
+.day.lockday:after {
+  background: white;
+  box-shadow: 0 0 0 1px #666;
+}
+.anniversary {
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+  text-align: left;
+  width: 100%;
+  display: block;
+}
+.anniversary .between {
+  margin-top: 8px;
+}
+.tools {
+  border-bottom: 1px solid var(--line);
+}
+.tools h2 {
+  font-size: 22px;
+  letter-spacing: 0.1em;
+}
+.tools .actions {
+  gap: 20px;
+  font-size: 14px;
+}
+.entry {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 22px;
+  padding: 23px 0;
+  border-bottom: 1px solid #e9e9e6;
+  text-align: left;
+}
+.entry time {
+  display: block;
+  font: 28px/1.1 var(--num);
+  text-align: center;
+}
+.entry time small {
+  display: block;
+  font: 12px/1.5 var(--serif);
+  color: #70706e;
+  margin-top: 5px;
+}
+.entry strong {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
+}
+.entry .summary {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 15px;
+  margin-top: 6px;
+}
+.entry > .arrow {
+  justify-self: end;
+  color: #888;
+  transition: transform 0.22s;
+}
+.entry:hover > .arrow {
+  transform: translateX(4px);
+  color: #111;
+}
+.entry.locked {
+  color: #757572;
+  padding: 18px 0;
+  letter-spacing: 0.05em;
+  font-size: 15px;
+}
+.locked time {
+  color: #777;
+}
+.locked .row {
+  gap: 12px;
+}
+.searchbar {
+  margin: 18px 0;
+  padding: 8px 0;
+}
+.smallOnly {
+  display: none;
+}
+@media (max-width: 800px) {
+  .shelf {
+    grid-template-columns: 235px 1fr;
+    gap: 6%;
+  }
+  .hero {
+    height: 170px;
+  }
+  .hero canvas {
+    width: 60%;
+  }
+  .hero h1 {
+    font-size: 36px;
+  }
+}
+@media (max-width: 690px) {
+  .nav {
+    height: 73px;
+    font-size: 14px;
+  }
+  .brand {
+    font-size: 22px;
+    gap: 7px;
+  }
+  .brand img {
+    width: 26px;
+    height: 37px;
+  }
+  .actions,
+  .tools .actions {
+    gap: 14px;
+  }
+  .nav .solid {
+    font-size: 14px;
+    padding: 7px 12px;
+  }
+  .icon {
+    gap: 6px;
+  }
+  .hero {
+    margin: 7px 0 20px;
+    height: clamp(151px, 38vw, 205px);
+    align-items: flex-start;
+    padding-top: 13px;
+  }
+  .hero h1 {
+    font-size: 30px;
+  }
+  .script {
+    font-size: 25px;
+    margin-left: 11px;
+  }
+  .hero p {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    margin-top: 3px;
+  }
+  .hero canvas {
+    width: 85%;
+    bottom: 3px;
+    right: -3%;
+  }
+  .shelf {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .side {
+    position: static;
+    width: 100%;
+  }
+  .monthbar {
+    font-size: 18px;
+    padding: 0;
+  }
+  .smallOnly {
+    display: flex;
+  }
+  .cal {
+    margin: 4px auto 25px;
+    max-width: 365px;
+  }
+  .tools {
+    padding: 0 0 6px;
+    min-height: 38px;
+  }
+  .tools h2 {
+    font-size: 14px;
+    color: var(--muted);
+    letter-spacing: 0;
+  }
+  .tools .actions {
+    font-size: 13px;
+  }
+  .fold .cal,
+  .desktop {
+    display: none;
+  }
+  .entry {
+    padding: 20px 0;
+    grid-template-columns: 38px minmax(0, 1fr) 16px;
+    gap: 14px;
+  }
+  .entry time {
+    font-size: 25px;
+  }
+  .entry strong {
+    font-size: 18px;
+  }
+  .entry .summary {
+    font-size: 14px;
+  }
+  .entry.locked {
+    font-size: 14px;
+    padding: 14px 0;
+  }
+}
+@media (max-width: 369px) {
+  .actions {
+    gap: 9px;
+  }
+  .nav .solid {
+    padding: 6px 9px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .hero canvas {
+    width: 82%;
+  }
+  .nav .icon svg {
+    display: none;
+  }
+  .hero {
+    height: 147px;
+  }
+}
+.more {
+  margin: 30px auto;
+  font-size: 14px;
+}
+.empty {
+  padding: 38px 0;
+  color: var(--muted);
+}
+.entries {
+  min-width: 0;
+}
+.filter {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.smallOnly .anniversary {
+  margin-top: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry > .arrow {
+    transition: none;
+  }
+}

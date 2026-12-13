@@ -599,7 +599,8 @@ export default function AdminPage() {
             <Link className="back-btn" prefetch={false} href="/">
               ← 返回主页
             </Link>
-            <h1 className="subpage-title">日记本后台</h1>
+            <h1 className="subpage-title">站长后台</h1>
+            {authenticated && <Link className="back-btn" prefetch={false} href="/admin/diary">管理日记 →</Link>}
           </div>
 
           {!loading && passwordConfigured && authenticated ? (
@@ -1060,7 +1061,13 @@ export default function AdminPage() {
                             <div className="inbox-card-head">
                               <span className="inbox-card-meta">
                                 {formatDateLabel(msg.created_at)} ·{" "}
-                                {msg.source === "ask" ? "提问箱" : "首页留字"}
+                                {msg.diary_date ? (
+                                  msg.diary_id ? (
+                                    <Link className="back-btn" prefetch={false} href={`/admin/diary?view=${msg.diary_id}`}>
+                                      日记回信 · {msg.diary_date} ↗
+                                    </Link>
+                                  ) : `日记回信 · ${msg.diary_date}（原文已删除）`
+                                ) : msg.source === "ask" ? "提问箱" : "首页留字"}
                               </span>
                               <div className="admin-actions-inline">
                                 {msg.receipt_token ? (
@@ -1190,13 +1197,15 @@ export default function AdminPage() {
                                   <>
                                     <span className="editor-hint">回信后自动归入对应分类</span>
                                     <div className="admin-actions-inline">
-                                      <button
-                                        type="button"
-                                        className="admin-btn-outline-strong"
-                                        onClick={() => void handleSaveReply(msg, true)}
-                                      >
-                                        公开回信
-                                      </button>
+                                      {!msg.diary_date && (
+                                        <button
+                                          type="button"
+                                          className="admin-btn-outline-strong"
+                                          onClick={() => void handleSaveReply(msg, true)}
+                                        >
+                                          公开回信
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         className="admin-btn"
@@ -1209,13 +1218,15 @@ export default function AdminPage() {
                                 ) : (
                                   <>
                                     <div className="admin-actions-inline">
-                                      <button
-                                        type="button"
-                                        className="admin-btn-outline"
-                                        onClick={() => void handleSaveReply(msg, !msg.is_public)}
-                                      >
-                                        {msg.is_public ? "转为私密回信" : "转为公开回信"}
-                                      </button>
+                                      {!msg.diary_date && (
+                                        <button
+                                          type="button"
+                                          className="admin-btn-outline"
+                                          onClick={() => void handleSaveReply(msg, !msg.is_public)}
+                                        >
+                                          {msg.is_public ? "转为私密回信" : "转为公开回信"}
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         className="admin-btn-ghost"

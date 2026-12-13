@@ -1,0 +1,496 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { DiaryEntry, DiarySummary } from "@/lib/diary-types";
+import { DiaryArticle } from "./DiaryArticle";
+import { HandwritingPad } from "./HandwritingPad";
+import styles from "./DiaryManager.module.css";
+
+type Library = { entries: DiarySummary[]; draft: DiaryEntry | null; draftVersion: string | null };
+const modes = {
+  locked: "私密 · 留锁页",
+  private: "私密 · 完全隐藏",
+  public: "公开",
+  draft: "草稿",
+};
+
+function blankEntry(): DiaryEntry {
+  const now = new Date(Date.now() + 8 * 3600000).toISOString();
+  return {
+    id: "",
+    revision: 0,
+    date: now.slice(0, 10),
+    time: now.slice(11, 16),
+    place: "",
+    weather: "",
+    title: "",
+    body: "",
+    image: null,
+    ink: null,
+    mode: "locked",
+  };
+}
+
+async function request<T>(params = "", method = "GET", entry?: DiaryEntry): Promise<T> {
+  const response = await fetch("/api/admin/diary" + params, {
+    method,
+    cache: "no-store",
+    headers: entry ? { "Content-Type": "application/json" } : undefined,
+    body: entry ? JSON.stringify(entry) : undefined,
+  });
+  const result = await response.json().catch(() => null);
+  if (response.status === 401) throw new Error("登录已过期，请在新标签页登录后重试。");
+  if (!response.ok || !result) throw new Error(result?.error || "未能完成操作，请重试。");
+  return result;
+}
+
+function message(error: unknown) {
+  if (error instanceof TypeError) return "网络连接失败，请检查网络后重试。";
+  return error instanceof Error ? error.message : "请求失败，请稍后重试。";
+}
+
+async function compress(file: File) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    throw new Error("请选择 JPG、PNG 或 WebP 图片。");
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("当前浏览器无法处理图片。");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.85, 0.72, 0.58, 0.45]) {
+      const data = canvas.toDataURL("image/jpeg", quality);
+      if (data.startsWith("data:image/jpeg;base64,") && data.length <= 2_000_000) return data;
+    }
+    throw new Error("压缩后图片仍太大，请选择较小的图片。");
+  } finally {
+    bitmap.close();
+  }
+}
+
+export function DiaryManager({ startNew }: { startNew: boolean }) {
+  const [library, setLibrary] = useState<Library | null>(null);
+  const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    request<Library>()
+      .then((data) => {
+        if (cancelled) return;
+        setLibrary(data);
+        if (startNew && !data.draft) setEditing(blankEntry());
+      })
+      .catch((error) => {
+        if (!cancelled) setFeedback(message(error));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [startNew]);
+
+  if (editing && library) {
+    return (
+      <Editor
+        initial={editing}
+        draftVersion={library.draftVersion}
+        onExit={(draft, draftVersion, saved, deleted, warning) => {
+          let entries = library.entries;
+          if (saved) {
+            const { id, date, time, title, mode, revision } = saved;
+            entries = [
+              { id, date, time, title, mode, revision },
+              ...entries.filter((row) => row.id !== id),
+            ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+          }
+          if (deleted) entries = entries.filter((row) => row.id !== deleted);
+          setLibrary({ entries, draft, draftVersion });
+          setEditing(null);
+          setFeedback(warning || (saved ? "已保存 · " + modes[saved.mode] : ""));
+          if (startNew) window.history.replaceState(null, "", "/admin/diary");
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
+
+  async function open(id?: string) {
+    if (!library || loading) return;
+    if (library.draft && library.draft.id === (id || "")) {
+      setEditing(library.draft);
+      return;
+    }
+    if (library.draft && !window.confirm("打开其他日记将丢弃未完成的草稿。确定继续？")) return;
+    setLoading(true);
+    setFeedback("");
+    try {
+      const entry = id
+        ? (await request<{ entry: DiaryEntry }>("?id=" + encodeURIComponent(id))).entry
+        : blankEntry();
+      if (library.draft) {
+        await request("?draft=1&version=" + library.draftVersion, "DELETE");
+        setLibrary({ ...library, draft: null, draftVersion: null });
+      }
+      setEditing(entry);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className={styles.wrap}>
+      <header className={styles.nav}>
+        <a href="/admin">← 后台</a>
+        <div className={styles.row}>
+          <a href="/diary">查看目录</a>
+          <button className={styles.primary} disabled={loading || !library} onClick={() => open()}>
+            写日记
+          </button>
+        </div>
+      </header>
+      <h1 className={styles.heading}>日记本</h1>
+      {feedback && <p role="status">{feedback}</p>}
+      {loading && <p role="status">正在读取…</p>}
+      {!loading && !library && <button onClick={() => window.location.reload()}>重新加载</button>}
+      {library?.draft && (
+        <button
+          className={styles.resume}
+          disabled={loading}
+          onClick={() => open(library.draft?.id)}
+        >
+          <span>继续写 · {library.draft.title || library.draft.date}</span>
+          <span>→</span>
+        </button>
+      )}
+      {library?.entries.length === 0 && !library.draft && <p>还没有日记。</p>}
+      {library?.entries.map((row) => (
+        <button
+          className={styles.item}
+          key={row.id}
+          onClick={() => open(row.id)}
+          disabled={loading}
+        >
+          <time dateTime={row.date}>{row.date.replaceAll("-", ".")}</time>
+          <span>{row.title || "无题"}</span>
+          <small>{modes[row.mode]}</small>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+type EditorProps = {
+  initial: DiaryEntry;
+  draftVersion: string | null;
+  onExit: (
+    draft: DiaryEntry | null,
+    draftVersion: string | null,
+    saved?: DiaryEntry,
+    deleted?: string,
+    warning?: string,
+  ) => void;
+};
+
+function Editor({ initial, draftVersion, onExit }: EditorProps) {
+  const [entry, setEntry] = useState(initial);
+  const [savedDraft, setSavedDraft] = useState(initial);
+  const [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [pad, setPad] = useState(Boolean(initial.ink));
+  const [error, setError] = useState("");
+  const [draftError, setDraftError] = useState("");
+  const upload = useRef<HTMLInputElement>(null);
+  const body = useRef<HTMLTextAreaElement>(null);
+  const pending = useRef(Promise.resolve());
+  const dirty = entry !== savedDraft;
+  const hasDraft = Boolean(draftVersion) || entry !== initial;
+  const version = useRef(draftVersion);
+
+  async function autosave(next: DiaryEntry) {
+    const query = version.current ? "?version=" + version.current : "";
+    const result = await request<{ version: string }>(query, "PUT", next);
+    version.current = result.version;
+  }
+
+  function patch(changes: Partial<DiaryEntry>) {
+    setEntry((prev) => ({ ...prev, ...changes }));
+    setError("");
+    setDraftError("");
+  }
+
+  useEffect(() => {
+    const node = body.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = node.scrollHeight + "px";
+  }, [entry.body, preview]);
+
+  useEffect(() => {
+    if (!dirty && !processing && !busy) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy, dirty, processing]);
+
+  // All writes to the single recovery slot are ordered, including discard and publish.
+  useEffect(() => {
+    if (!dirty || busy || draftError) return;
+    const timeout = window.setTimeout(() => {
+      pending.current = pending.current
+        .then(async () => {
+          await autosave(entry);
+          setSavedDraft(entry);
+        })
+        .catch((reason) => setDraftError(message(reason)));
+    }, 900);
+    return () => window.clearTimeout(timeout);
+  }, [entry, dirty, busy, draftError]);
+
+  async function finish(action: "leave" | "save" | "discard" | "delete") {
+    if (busy || processing) return;
+    if (action === "discard" && !window.confirm("放弃未完成的草稿？原有日记会保留。")) return;
+    if (action === "delete" && !window.confirm("永久删除这篇日记和当前草稿？")) return;
+    if (action === "save") {
+      if (!entry.date || !(entry.title.trim() || entry.body.trim() || entry.ink || entry.image)) {
+        setError("请填写日期，并添加一些内容。");
+        return;
+      }
+      if (
+        entry.mode === "public" &&
+        !window.confirm("确定公开这篇日记？所有访客都能看到正文和附件。")
+      )
+        return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await pending.current;
+      if (action === "leave") {
+        if (dirty) await autosave(entry);
+        onExit(hasDraft ? entry : null, version.current);
+        return;
+      }
+      let saved: DiaryEntry | undefined;
+      if (action === "save")
+        saved = (await request<{ entry: DiaryEntry }>("", "POST", entry)).entry;
+      if (action === "delete")
+        await request(
+          "?id=" + encodeURIComponent(entry.id) + "&revision=" + entry.revision,
+          "DELETE",
+        );
+      let warning = "";
+      if (version.current) {
+        try {
+          await request("?draft=1&version=" + version.current, "DELETE");
+        } catch (reason) {
+          if (action === "discard") throw reason;
+          warning = (saved ? "已保存" : "已删除") + "，但恢复草稿未清除。" + message(reason);
+        }
+      }
+      onExit(null, null, saved, action === "delete" ? entry.id : undefined, warning);
+    } catch (reason) {
+      setError(message(reason));
+      setBusy(false);
+    }
+  }
+
+  async function addPhoto(file?: File) {
+    if (!file || busy || processing) return;
+    setProcessing(true);
+    try {
+      patch({ image: await compress(file) });
+    } catch (reason) {
+      setError(message(reason));
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  if (preview)
+    return (
+      <section className={styles.wrap}>
+        <header className={styles.nav}>
+          <button onClick={() => setPreview(false)}>← 继续写</button>
+          <span>预览 · {modes[entry.mode]}</span>
+        </header>
+        <DiaryArticle entry={entry} />
+      </section>
+    );
+
+  return (
+    <section
+      className={styles.wrap}
+      onPaste={(event) => {
+        const file = event.clipboardData.files[0];
+        if (file?.type.startsWith("image/")) {
+          event.preventDefault();
+          void addPhoto(file);
+        }
+      }}
+    >
+      <header className={styles.nav}>
+        <button disabled={busy || processing} onClick={() => finish("leave")}>
+          ← 日记本
+        </button>
+        <div className={styles.row}>
+          <span role="status">
+            {processing
+              ? "正在处理图片…"
+              : busy
+                ? "正在保存…"
+                : dirty
+                  ? draftError
+                    ? "草稿未保存"
+                    : "正在存草稿…"
+                  : hasDraft
+                    ? "草稿已保存"
+                    : ""}
+          </span>
+          <button
+            className={styles.primary}
+            disabled={busy || processing}
+            onClick={() => finish("save")}
+          >
+            {entry.mode === "public" ? "公开发布" : "完成"}
+          </button>
+        </div>
+      </header>
+      {(error || draftError) && <p role="alert">{error || draftError}</p>}
+      <fieldset disabled={busy} className={styles.paper}>
+        <div className={styles.fields}>
+          <input
+            type="date"
+            aria-label="日期"
+            min="1000-01-01"
+            max="9999-12-31"
+            value={entry.date}
+            onChange={(e) => patch({ date: e.target.value })}
+          />
+          <input
+            aria-label="地点"
+            placeholder="地点"
+            value={entry.place}
+            maxLength={60}
+            onChange={(e) => patch({ place: e.target.value })}
+          />
+          <select
+            aria-label="天气"
+            value={entry.weather}
+            onChange={(e) => patch({ weather: e.target.value })}
+          >
+            {["", "晴", "多云", "阴", "雨", "雪", "风"].map((value) => (
+              <option key={value} value={value}>
+                {value || "天气"}
+              </option>
+            ))}
+          </select>
+        </div>
+        <input
+          className={styles.title}
+          aria-label="标题"
+          placeholder="标题（可不填）"
+          maxLength={100}
+          value={entry.title}
+          onChange={(e) => patch({ title: e.target.value })}
+        />
+        <textarea
+          ref={body}
+          className={styles.text}
+          aria-label="正文"
+          maxLength={50000}
+          placeholder="今天发生了什么……"
+          value={entry.body}
+          onChange={(e) => patch({ body: e.target.value })}
+        />
+        {entry.image && (
+          <div className={styles.photo}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={entry.image} alt="日记配图" />
+            <button
+              className={styles.link}
+              disabled={processing}
+              onClick={() => patch({ image: null })}
+            >
+              移除图片
+            </button>
+          </div>
+        )}
+        {pad && <HandwritingPad value={entry.ink} onChange={(ink) => patch({ ink })} />}
+        <div className={styles.toolbar}>
+          <div className={styles.row}>
+            <input
+              type="file"
+              hidden
+              ref={upload}
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                void addPhoto(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <button
+              className={styles.link}
+              disabled={processing}
+              onClick={() => upload.current?.click()}
+            >
+              {entry.image ? "换图" : "图片"}
+            </button>
+            <button className={styles.link} aria-expanded={pad} onClick={() => setPad(!pad)}>
+              {pad ? "收起手写" : "手写"}
+            </button>
+            <button
+              className={styles.link}
+              disabled={processing}
+              onClick={() => {
+                setPreview(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              预览
+            </button>
+          </div>
+          <select
+            aria-label="可见性"
+            value={entry.mode}
+            onChange={(e) => patch({ mode: e.target.value as DiaryEntry["mode"] })}
+          >
+            {Object.entries(modes).map(([mode, label]) => (
+              <option key={mode} value={mode}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={styles.secondary}>
+          {hasDraft && (
+            <button className={styles.link} disabled={processing} onClick={() => finish("discard")}>
+              放弃草稿
+            </button>
+          )}
+          {entry.id && (
+            <button className={styles.link} disabled={processing} onClick={() => finish("delete")}>
+              删除这篇
+            </button>
+          )}
+        </div>
+      </fieldset>
+    </section>
+  );
+}

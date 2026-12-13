@@ -43,7 +43,7 @@ export async function GET() {
       .order("created_at", { ascending: false }),
     supabase
       .from("messages")
-      .select("id, content, source, answer, is_public, answered_at, created_at")
+      .select("*")
       .order("created_at", { ascending: false }),
   ]);
 
@@ -90,7 +90,15 @@ export async function GET() {
 
   const inbox = Array.isArray(inboxRes.data)
     ? inboxRes.data.map((row) => ({
-        ...row,
+        id: row.id,
+        content: row.content,
+        source: row.source,
+        answer: row.answer,
+        is_public: row.is_public,
+        answered_at: row.answered_at,
+        created_at: row.created_at,
+        diary_id: row.diary_id,
+        diary_date: row.diary_date,
         receipt_token: createReceiptToken(row.id as string),
       }))
     : [];

@@ -6,7 +6,7 @@ import type { VisitorReceiptItem } from "@/lib/types";
 
 const MESSAGE_LIMIT = 500;
 
-export function AskForm() {
+export function AskForm({ diaryId }: { diaryId?: string }) {
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -52,7 +52,7 @@ export function AskForm() {
       const res = await fetch("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: text, source: "ask" }),
+        body: JSON.stringify({ content: text, source: "ask", diaryId }),
       });
 
       const json = (await res.json()) as {
@@ -76,7 +76,7 @@ export function AskForm() {
       notifyLetterSent();
       setContent("");
       setJustSentToken(json.item.receiptToken);
-      setFeedback("已寄出，可在下方「私密回信」查看回信。");
+      setFeedback(diaryId ? "已寄出，可在匿名提问箱的「私密回信」查看回复。" : "已寄出，可在下方「私密回信」查看回信。");
     } catch {
       setFeedback("刚刚没寄出去，稍后再试一次。");
     } finally {
@@ -97,8 +97,8 @@ export function AskForm() {
             setFeedback("");
             setJustSentToken(null);
           }}
-          placeholder="写下你想说的话……"
-          aria-label="匿名提问输入框"
+          placeholder={diaryId ? "写一封匿名回信，只有站长能看到……" : "写下你想说的话……"}
+          aria-label={diaryId ? "日记匿名回信" : "匿名提问输入框"}
         />
         <div className="ask-actions">
           <div className="note-feedback" style={{ margin: 0 }} role="status" aria-live="polite">

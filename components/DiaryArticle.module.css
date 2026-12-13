@@ -1,0 +1,125 @@
+.reader {
+  max-width: 990px;
+  width: 89%;
+  margin: auto;
+  padding-bottom: 65px;
+}
+.nav,
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+.reader a {
+  color: inherit;
+  text-decoration: none;
+}
+.reader a:hover,
+.letter summary:hover {
+  color: var(--muted);
+}
+.nav {
+  height: 90px;
+  border-bottom: 1px solid var(--line);
+}
+.pager {
+  border-top: 1px solid var(--line);
+  padding: 26px 0;
+}
+.article,
+.bottom {
+  max-width: 620px;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.article {
+  margin-top: 60px;
+}
+.article header,
+.article footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.article header {
+  margin-bottom: 38px;
+}
+.article h1 {
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  margin: 21px 0 0;
+  font-weight: 400;
+  color: var(--ink);
+}
+.article p {
+  white-space: pre-wrap;
+  line-height: 2.1;
+  font-size: 18px;
+  letter-spacing: 0.03em;
+  margin: 1.2em 0;
+}
+.article img,
+.article svg {
+  display: block;
+  max-width: 100%;
+  margin: 25px auto;
+}
+.article img {
+  max-height: 650px;
+  object-fit: contain;
+}
+.article svg {
+  width: 100%;
+  height: auto;
+}
+.article footer {
+  text-align: right;
+  margin: 50px 0;
+}
+.article em {
+  display: block;
+  font:
+    italic 34px/1.4 "Snell Roundhand",
+    "Segoe Script",
+    "Bradley Hand",
+    "Caveat",
+    cursive;
+  color: var(--ink);
+  transform: rotate(-8deg);
+  transform-origin: right;
+}
+.letter {
+  margin: 22px auto 36px;
+}
+.letter summary {
+  cursor: pointer;
+  text-align: center;
+  list-style: none;
+}
+.letter summary::-webkit-details-marker {
+  display: none;
+}
+.letter[open] summary {
+  margin-bottom: 20px;
+}
+@media (max-width: 690px) {
+  .nav {
+    height: 73px;
+  }
+  .nav,
+  .pager {
+    font-size: 14px;
+  }
+  .article {
+    margin-top: 37px;
+  }
+  .article h1 {
+    font-size: 25px;
+  }
+  .article p {
+    font-size: 17px;
+    line-height: 2;
+  }
+}

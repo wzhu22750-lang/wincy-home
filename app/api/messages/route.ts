@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { diaryId } from "@/lib/diary-server";
 import { getAdminSupabase } from "@/lib/admin-auth";
 import {
   RECEIPTS_COOKIE_NAME,
@@ -12,9 +13,10 @@ import type { VisitorReceiptItem } from "@/lib/types";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
-  let body: { content?: unknown; source?: unknown };
+  let body: { content?: unknown; source?: unknown; diaryId?: unknown };
   try {
-    body = (await req.json()) as { content?: unknown; source?: unknown };
+    body = await req.json();
+    if (!body || typeof body !== "object") throw new Error();
   } catch {
     return NextResponse.json({ error: "请求格式有误。" }, { status: 400 });
   }
@@ -41,9 +43,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let diary: { diary_id: string; diary_date: string } | undefined;
+  if (body.diaryId !== undefined) {
+    if (source !== "ask" || typeof body.diaryId !== "string" || !diaryId.test(body.diaryId)) {
+      return NextResponse.json({ error: "日记参数无效。" }, { status: 400 });
+    }
+    const { data: entry, error: lookupError } = await supabase.from("diary_entries")
+      .select("id,date").eq("id", body.diaryId).eq("mode", "public").maybeSingle();
+    if (lookupError) return NextResponse.json({error:"暂时无法寄出。"}, {status:503});
+    if (!entry) return NextResponse.json({error:"这篇日记已不可见。"}, {status:404});
+    diary = { diary_id: entry.id, diary_date: entry.date };
+  }
+
   const { data, error } = await supabase
     .from("messages")
     .insert({
+      ...diary,
       content: text,
       source,
       is_public: false,
@@ -54,7 +69,7 @@ export async function POST(req: NextRequest) {
 
   if (error || !data) {
     return NextResponse.json(
-      { error: error?.message || "寄出失败，请稍后再试。" },
+      { error: "寄出失败，请稍后再试。" },
       { status: 500 },
     );
   }

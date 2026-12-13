@@ -93,68 +93,66 @@ export default async function HomePage() {
             </div>
           </section>
 
-          {featuredDiary && (
-            <section className="home-subblock" aria-labelledby="heading-featured">
-              <h2 id="heading-featured" className="section-label">
-                日记精选 / Featured
-              </h2>
-              <Link className="featured-card" href={`/diary/${featuredDiary.id}`}>
-                <div className="featured-head">
-                  <span className="featured-date">
-                    {featuredDiary.date.replaceAll("-", ".")}
-                  </span>
-                  <span className="arrow" aria-hidden="true">
-                    →
-                  </span>
+          {(featuredDiary || hasOnThisDay) && (
+            <aside className="home-footnotes" aria-label="延伸阅读">
+              {featuredDiary && (
+                <div className="footnote-row">
+                  <span className="footnote-label">日记精选</span>
+                  <Link className="footnote-link" href={`/diary/${featuredDiary.id}`}>
+                    <span className="footnote-title">{featuredDiary.title || "无题"}</span>
+                    <span className="footnote-meta">
+                      {featuredDiary.date.replaceAll("-", ".")}
+                    </span>
+                    <span className="arrow" aria-hidden="true">
+                      →
+                    </span>
+                  </Link>
                 </div>
-                <h3 className="featured-title">{featuredDiary.title || "无题"}</h3>
-                {getExcerpt(featuredDiary.body) && (
-                  <p className="featured-excerpt">{getExcerpt(featuredDiary.body)}</p>
-                )}
-              </Link>
-            </section>
-          )}
+              )}
 
-          <section
-            className={hasOnThisDay ? "home-subblock" : "home-subblock otd-block-empty"}
-            aria-labelledby="heading-otd"
-          >
-            <h2 id="heading-otd" className="section-label">
-              往年今日 / {todayMmDdDot}
-            </h2>
-            {hasOnThisDay ? (
-              <ul className="otd-list">
-                {pastDiaries.map((item) => (
-                  <li key={item.id} className="otd-item">
-                    <Link className="otd-link" href={`/diary/${item.id}`}>
-                      <span className="otd-year">{item.date.slice(0, 4)} · 日记</span>
-                      <span className="otd-text">{item.title || getExcerpt(item.body, 40)}</span>
-                    </Link>
-                  </li>
-                ))}
-                {pastFragments.map((item) => (
-                  <li key={item.id} className="otd-item">
-                    <Link className="otd-link" href="/fragments">
-                      <span className="otd-year">{item.dateLabel.slice(0, 4)} · 碎碎念</span>
-                      <span className="otd-text">{getExcerpt(item.content, 56)}</span>
-                    </Link>
-                  </li>
-                ))}
-                {pastLockedCount > 0 && pastDiaries.length === 0 && (
-                  <li className="otd-item">
-                    <Link className="otd-link" href="/diary">
-                      <span className="otd-year">往年今日</span>
-                      <span className="otd-text otd-muted">
-                        这一天有 {pastLockedCount} 篇上锁的日记 →
-                      </span>
-                    </Link>
-                  </li>
+              <div className={hasOnThisDay ? "footnote-row" : "footnote-row otd-block-empty"}>
+                <span className="footnote-label">往年今日 · {todayMmDdDot}</span>
+                {hasOnThisDay ? (
+                  <ul className="otd-list">
+                    {pastDiaries.slice(0, 2).map((item) => (
+                      <li key={item.id} className="otd-item">
+                        <Link className="footnote-link" href={`/diary/${item.id}`}>
+                          <span className="footnote-title">
+                            {item.title || getExcerpt(item.body, 32)}
+                          </span>
+                          <span className="footnote-meta">{item.date.slice(0, 4)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                    {pastFragments.slice(0, 2).map((item) => (
+                      <li key={item.id} className="otd-item">
+                        <Link className="footnote-link" href="/fragments">
+                          <span className="footnote-title">
+                            {getExcerpt(item.content, 36)}
+                          </span>
+                          <span className="footnote-meta">{item.dateLabel.slice(0, 4)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                    {pastLockedCount > 0 && pastDiaries.length === 0 && (
+                      <li className="otd-item">
+                        <Link className="footnote-link" href="/diary">
+                          <span className="footnote-muted">
+                            这一天有 {pastLockedCount} 篇上锁的日记
+                          </span>
+                          <span className="arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </Link>
+                      </li>
+                    )}
+                  </ul>
+                ) : (
+                  <p className="footnote-muted">往年今日未留下公开记录。</p>
                 )}
-              </ul>
-            ) : (
-              <p className="otd-empty">往年的今天没有留下公开记录。</p>
-            )}
-          </section>
+              </div>
+            </aside>
+          )}
         </div>
 
         <section className="right-col" aria-labelledby="heading-index">

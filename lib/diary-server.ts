@@ -5,6 +5,7 @@ import type { DiaryEntry, DiaryListing, DiarySummary, PublicDiary } from "./diar
 import { sanitizeInkData } from "./reply-format";
 
 export const diaryId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+export const FEATURED_META_ID = "00000000-0000-4000-8000-000000000001";
 export const entryFields = "id,date,time,title,body,place,weather,image,ink,mode,revision";
 
 export function parseEntry(input: unknown): DiaryEntry | null {
@@ -49,7 +50,7 @@ async function pages<T>(fields: string, mode?: "public" | "locked" | "visible", 
   const rows: T[] = [];
   const size = 200;
   for (let offset = 0; ; offset += size) {
-    let query = db.from("diary_entries").select(fields);
+    let query = db.from("diary_entries").select(fields).neq("id", FEATURED_META_ID);
     if (mode === "visible") query = query.in("mode", ["public", "locked"]);
     else if (mode) query = query.eq("mode", mode);
     if (mediaOnly) query = query.or("image.not.is.null,ink.not.is.null");
@@ -116,4 +117,63 @@ const fetchCachedUnlockedDirectory = unstable_cache(
 
 export function unlockedDirectory(): Promise<DiaryListing[]> {
   return fetchCachedUnlockedDirectory();
+}
+
+const fetchCachedFeaturedId = unstable_cache(
+  async (): Promise<string | null> => {
+    const db = getAdminSupabase();
+    if (!db) return null;
+    const { data, error } = await db
+      .from("diary_entries")
+      .select("body")
+      .eq("id", FEATURED_META_ID)
+      .maybeSingle();
+    if (error || !data?.body) return null;
+    const candidate = data.body.trim();
+    return diaryId.test(candidate) ? candidate : null;
+  },
+  ["wincy-diary-featured-id-v1"],
+  { tags: [CACHE_TAG_DIARY], revalidate: 3600 },
+);
+
+export function getFeaturedDiaryId(): Promise<string | null> {
+  return fetchCachedFeaturedId();
+}
+
+export async function setFeaturedDiaryId(targetId: string | null): Promise<void> {
+  const db = getAdminSupabase();
+  if (!db) throw new Error("Diary database unavailable");
+  if (!targetId) {
+    const { error } = await db.from("diary_entries").delete().eq("id", FEATURED_META_ID);
+    if (error) throw new Error("Failed to clear featured diary");
+    return;
+  }
+  const { error } = await db.from("diary_entries").upsert({
+    id: FEATURED_META_ID,
+    date: "1000-01-01",
+    time: "00:00",
+    mode: "private",
+    title: "__featured_diary__",
+    body: targetId,
+    place: "",
+    weather: "",
+    image: null,
+    ink: null,
+    revision: 1,
+  });
+  if (error) throw new Error("Failed to save featured diary");
+}
+
+export async function getFeaturedDiary(): Promise<PublicDiary | null> {
+  const [entries, featuredId] = await Promise.all([
+    directory().catch(() => [] as DiaryListing[]),
+    getFeaturedDiaryId().catch(() => null),
+  ]);
+  const publics = entries.filter((e): e is PublicDiary => e.mode === "public");
+  if (publics.length === 0) return null;
+  if (featuredId) {
+    const hit = publics.find((e) => e.id === featuredId);
+    if (hit) return hit;
+  }
+  return publics[0];
 }

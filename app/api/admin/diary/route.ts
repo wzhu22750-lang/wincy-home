@@ -3,7 +3,14 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
 import { CACHE_TAG_DIARY } from "@/lib/cache-tags";
-import { diaryId, entryFields, parseEntry, summaries } from "@/lib/diary-server";
+import {
+  diaryId,
+  entryFields,
+  getFeaturedDiaryId,
+  parseEntry,
+  setFeaturedDiaryId,
+  summaries,
+} from "@/lib/diary-server";
 
 export const dynamic = "force-dynamic";
 
@@ -35,15 +42,17 @@ async function handle(req: NextRequest) {
         if (error) return unavailable();
         return data ? respond({ entry: data }) : fail("日记不存在", 404);
       }
-      const [entries, draft] = await Promise.all([
+      const [entries, draft, featuredId] = await Promise.all([
         summaries(),
         db.from("diary_autosave").select("entry,version").eq("id", 1).maybeSingle(),
+        getFeaturedDiaryId().catch(() => null),
       ]);
       if (draft.error) return unavailable();
       return respond({
         entries,
         draft: draft.data?.entry ?? null,
         draftVersion: draft.data?.version ?? null,
+        featuredId,
       });
     }
 
@@ -81,7 +90,35 @@ async function handle(req: NextRequest) {
     if (req.method === "PATCH") {
       if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
         return fail("请使用 JSON", 415);
-      const body = (await req.json()) as { id?: unknown; revision?: unknown; mode?: unknown };
+      const body = (await req.json()) as {
+        id?: unknown;
+        revision?: unknown;
+        mode?: unknown;
+        featuredId?: unknown;
+      };
+      if ("featuredId" in body) {
+        const nextFeatured =
+          body.featuredId === null || body.featuredId === ""
+            ? null
+            : typeof body.featuredId === "string" && diaryId.test(body.featuredId)
+              ? body.featuredId
+              : undefined;
+        if (nextFeatured === undefined) return fail("精选日记编号无效");
+        if (nextFeatured) {
+          const { data: check } = await db
+            .from("diary_entries")
+            .select("id,mode")
+            .eq("id", nextFeatured)
+            .maybeSingle();
+          if (!check || check.mode !== "public") {
+            return fail("只有公开日记可以设为首页精选。");
+          }
+        }
+        await setFeaturedDiaryId(nextFeatured);
+        revalidateTag(CACHE_TAG_DIARY);
+        revalidatePath("/");
+        return respond({ featuredId: nextFeatured });
+      }
       const targetId = typeof body.id === "string" ? body.id : "";
       const targetRev = typeof body.revision === "number" ? body.revision : -1;
       const targetMode = typeof body.mode === "string" ? body.mode : "";
@@ -103,6 +140,7 @@ async function handle(req: NextRequest) {
       if (error) return unavailable();
       if (!data) return conflict();
       revalidateTag(CACHE_TAG_DIARY);
+      revalidatePath("/");
       revalidatePath("/diary");
       revalidatePath(`/diary/${targetId}`);
       return respond({ entry: data });

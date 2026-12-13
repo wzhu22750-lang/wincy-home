@@ -7,7 +7,12 @@ import { DiaryArticle } from "./DiaryArticle";
 import { HandwritingPad } from "./HandwritingPad";
 import styles from "./DiaryManager.module.css";
 
-type Library = { entries: DiarySummary[]; draft: DiaryEntry | null; draftVersion: string | null };
+type Library = {
+  entries: DiarySummary[];
+  draft: DiaryEntry | null;
+  draftVersion: string | null;
+  featuredId?: string | null;
+};
 const modes = {
   locked: "私密 · 留锁页",
   private: "私密 · 完全隐藏",
@@ -210,6 +215,29 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
     }
   }
 
+  async function quickSetFeatured(row: DiarySummary) {
+    if (!library || togglingId || row.mode !== "public") return;
+    const isCurrent = library.featuredId === row.id;
+    const nextId = isCurrent ? null : row.id;
+    setTogglingId(row.id);
+    setFeedback("");
+    try {
+      const res = await request<{ featuredId: string | null }>("", "PATCH", {
+        featuredId: nextId,
+      });
+      setLibrary((prev) => (prev ? { ...prev, featuredId: res.featuredId } : prev));
+      setFeedback(
+        res.featuredId
+          ? `已将《${row.title || row.date}》设为首页日记精选`
+          : "已取消首页固定精选（将默认展示最新公开日记）",
+      );
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
   return (
     <section className={styles.wrap}>
       <header className={styles.nav}>
@@ -330,6 +358,22 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
               </span>
             </button>
             <div className={styles.quickModes} role="group" aria-label="快捷切换可见性">
+              {row.mode === "public" && (
+                <button
+                  type="button"
+                  className={
+                    library?.featuredId === row.id
+                      ? styles.featuredPillActive
+                      : styles.featuredPill
+                  }
+                  aria-pressed={library?.featuredId === row.id}
+                  disabled={loading || isBusy}
+                  onClick={() => void quickSetFeatured(row)}
+                  title="设为首页「日记精选」"
+                >
+                  {library?.featuredId === row.id ? "★ 精选" : "☆ 精选"}
+                </button>
+              )}
               {(
                 [
                   ["public", "公开"],

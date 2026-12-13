@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode, RefObject } from "react";
 import type { SiteSettings } from "@/lib/types";
+import { MorphAvatar } from "./MorphAvatar";
 import styles from "./SplitPageShell.module.css";
 
 export type ActiveNavKey = "diary" | "fragments" | "ask";
@@ -66,17 +67,7 @@ export function SplitPageShell({
             </div>
 
             <header className={styles.header}>
-              <picture>
-                <source srcSet="/avatar.webp" type="image/webp" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className={styles.avatar}
-                  src="/avatar.png"
-                  alt={settings.name}
-                  width={375}
-                  height={534}
-                />
-              </picture>
+              <MorphAvatar className={styles.avatar} alt={settings.name} />
               <div className={styles.identity}>
                 <h1 className={styles.siteName}>{settings.name}</h1>
                 <p className={styles.subtitle}>{subtitle}</p>
@@ -101,17 +92,7 @@ export function SplitPageShell({
                 </span>
               </div>
               <div className={styles.mobileIdentity}>
-                <picture>
-                  <source srcSet="/avatar.webp" type="image/webp" />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className={styles.mobileAvatar}
-                    src="/avatar.png"
-                    alt={settings.name}
-                    width={375}
-                    height={534}
-                  />
-                </picture>
+                <MorphAvatar className={styles.mobileAvatar} alt={settings.name} />
                 <div className={styles.mobileIdentityText}>
                   <span className={styles.mobileSiteName}>{settings.name}</span>
                   {settings.bio ? (

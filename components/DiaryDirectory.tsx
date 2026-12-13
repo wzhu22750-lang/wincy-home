@@ -198,7 +198,6 @@ export function DiaryDirectory({
   const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>(() => years[0] ?? "all");
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [mobileCalOpen, setMobileCalOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -361,15 +360,6 @@ export function DiaryDirectory({
             <span>密码</span>
           </button>
         ) : null}
-        <button
-          type="button"
-          className={cls(styles.mobileCalToggle, mobileCalOpen && styles.mobileCalToggleOpen)}
-          aria-expanded={mobileCalOpen}
-          onClick={() => setMobileCalOpen((v) => !v)}
-        >
-          <Icon name="cal" />
-          <span>{mobileCalOpen ? "收起" : "月历"}</span>
-        </button>
       </div>
     </div>
   );
@@ -440,23 +430,6 @@ export function DiaryDirectory({
       }
       fixedTop={fixedTop}
       hideSidebarTopOnMobile={true}
-      mobileTopExtra={
-        mobileCalOpen ? (
-          <div className={styles.mobileCalBox}>
-            <DiaryCalendar
-              entries={entries}
-              today={today}
-              month={calendarMonth}
-              selectedDate={selectedDate}
-              onChangeMonth={setCalendarMonth}
-              onSelectDate={(date) => {
-                handleSelectDate(date);
-                setMobileCalOpen(false);
-              }}
-            />
-          </div>
-        ) : undefined
-      }
       sidebarTop={
         <DiaryCalendar
           entries={entries}

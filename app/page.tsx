@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MorphAvatar } from "@/components/MorphAvatar";
 import { QuickNoteForm } from "@/components/QuickNoteForm";
 import { getFragments, getSiteSettings } from "@/lib/data";
 import { directory, getFeaturedDiary } from "@/lib/diary-server";
@@ -56,19 +57,7 @@ export default async function HomePage() {
   return (
     <section className="view" aria-label="Wincy 个人主页">
       <header className="header">
-        <picture>
-          <source srcSet="/avatar.webp" type="image/webp" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="avatar"
-            src="/avatar.png"
-            alt={settings.name}
-            width={375}
-            height={534}
-            fetchPriority="high"
-            decoding="async"
-          />
-        </picture>
+        <MorphAvatar className="avatar" alt={settings.name} fetchPriority="high" />
         <div className="identity">
           <h1 className="site-name">{settings.name}</h1>
           <div className="meta-line">

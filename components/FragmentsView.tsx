@@ -86,7 +86,6 @@ export function FragmentsView({
   const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [mobileCalOpen, setMobileCalOpen] = useState(false);
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
@@ -182,8 +181,8 @@ export function FragmentsView({
         </button>
       </nav>
 
-      <div className={styles.filterRight}>
-        {selectedDate && (
+      {selectedDate && (
+        <div className={styles.filterRight}>
           <button
             type="button"
             className={styles.dateChip}
@@ -196,21 +195,8 @@ export function FragmentsView({
             <span>{selectedDate.replaceAll("-", ".")}</span>
             <Icon name="close" />
           </button>
-        )}
-        <button
-          type="button"
-          className={
-            mobileCalOpen
-              ? `${styles.mobileCalToggle} ${styles.mobileCalToggleOpen}`
-              : styles.mobileCalToggle
-          }
-          aria-expanded={mobileCalOpen}
-          onClick={() => setMobileCalOpen((v) => !v)}
-        >
-          <Icon name="cal" />
-          <span>{mobileCalOpen ? "收起" : "月历"}</span>
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 
@@ -276,24 +262,6 @@ export function FragmentsView({
       onCurrentNavClick={handleResetHome}
       fixedTop={fixedTop}
       hideSidebarTopOnMobile={true}
-      mobileTopExtra={
-        mobileCalOpen ? (
-          <div className={styles.mobileCalBox}>
-            <DiaryCalendar
-              entries={normalized}
-              today={today}
-              month={calendarMonth}
-              selectedDate={selectedDate}
-              unitLabel="条碎碎念"
-              onChangeMonth={setCalendarMonth}
-              onSelectDate={(date) => {
-                handleSelectDate(date);
-                setMobileCalOpen(false);
-              }}
-            />
-          </div>
-        ) : undefined
-      }
       sidebarTop={
         <DiaryCalendar
           entries={normalized}

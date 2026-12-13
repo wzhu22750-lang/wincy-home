@@ -370,27 +370,79 @@
 }
 
 /* Mobile-only slots (hidden on desktop) */
-.mobileNav,
+.mobileHeader,
 .mobileTopExtra {
   display: none;
 }
 
-.mobileNavLink {
-  border: 0;
-  background: transparent;
-  padding: 6px 0;
-  font-family: inherit;
-  font-size: 13.5px;
-  color: #8c8c8c;
-  text-decoration: none;
-  cursor: pointer;
-  white-space: nowrap;
-  letter-spacing: 0.02em;
+.mobileHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.mobileNavCurrent {
+.mobileBack {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.mobileHomeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 500;
   color: #111111;
-  font-weight: 600;
+  text-decoration: none;
+  letter-spacing: 0.01em;
+}
+
+.mobilePageTitle {
+  font-size: 13px;
+  color: #8c8c8c;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.mobileIdentity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.mobileAvatar {
+  width: 36px;
+  height: auto;
+  display: block;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.mobileIdentityText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mobileSiteName {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #111111;
+}
+
+.mobileBio {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #7c7c7c;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .desktopOnly {
@@ -468,47 +520,22 @@
     height: auto;
   }
 
-  .topBar {
-    margin-bottom: 18px;
-  }
-
-  .backHome,
-  .topRight a {
-    padding: 4px 0;
-    font-size: 13px;
-  }
-
-  .header {
-    gap: 14px;
-    padding-bottom: 18px;
-  }
-
-  .avatar {
-    width: 38px;
-  }
-
-  .siteName {
-    font-size: 23px;
-  }
-
-  .subtitle {
-    font-size: 12px;
-    color: #8c8c8c;
-  }
-
-  .mobileNav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid #efefef;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .mobileNav::-webkit-scrollbar {
+  .topBar,
+  .header,
+  .divider {
     display: none;
+  }
+
+  .mobileHeader {
+    display: block;
+    padding: 4px 0 12px;
+    border-bottom: 1px solid #efefef;
+  }
+
+  .mobileBack a {
+    padding: 4px 0;
+    font-size: 14px;
+    color: #111111;
   }
 
   .mobileTopExtra {
@@ -520,17 +547,30 @@
   }
 
   .filterRow {
-    padding: 16px 0 6px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 14px 0 4px;
+  }
+
+  .yearTabs {
+    flex-wrap: nowrap;
+    gap: 7px;
+    min-width: 0;
   }
 
   .yearTab {
-    padding: 6px 2px;
-    font-size: 13.5px;
+    padding: 4px 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .yearDot {
+    font-size: 11px;
   }
 
   .scrollArea {
     overflow: visible;
-    padding: 22px 0 8px;
+    padding: 20px 0 8px;
     margin-right: 0;
   }
 

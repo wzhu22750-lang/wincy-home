@@ -41,6 +41,22 @@ function extractYear(item: FragmentItem): string {
   return d ? d.slice(0, 4) : "其他";
 }
 
+const PAGE_SIZE = 10;
+
+function getPageItems(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const items: Array<number | "ellipsis"> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) items.push("ellipsis");
+  for (let p = start; p <= end; p++) items.push(p);
+  if (end < total - 1) items.push("ellipsis");
+  items.push(total);
+  return items;
+}
+
 export function FragmentsView({
   fragments,
   today,
@@ -71,6 +87,7 @@ export function FragmentsView({
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [mobileCalOpen, setMobileCalOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     if (selectedDate) {
@@ -80,13 +97,25 @@ export function FragmentsView({
     return normalized.filter((item) => extractYear(item) === selectedYear);
   }, [normalized, selectedDate, selectedYear]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage],
+  );
+  const pageItems = useMemo(() => getPageItems(safePage, totalPages), [safePage, totalPages]);
+
   function scrollFeedToTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    if (typeof window !== "undefined" && window.innerWidth <= 720) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   function handleSelectYear(year: string) {
     setSelectedDate("");
     setSelectedYear(year);
+    setPage(1);
     if (year !== "all" && !calendarMonth.startsWith(year)) {
       const latestInYear = normalized.find((item) => item.date.startsWith(year));
       if (latestInYear) {
@@ -98,13 +127,21 @@ export function FragmentsView({
 
   function handleSelectDate(date: string) {
     setSelectedDate((prev) => (prev === date ? "" : date));
+    setPage(1);
     scrollFeedToTop();
   }
 
   function handleResetHome() {
     setSelectedDate("");
     setSelectedYear("all");
+    setPage(1);
     setCalendarMonth(today.slice(0, 7));
+    scrollFeedToTop();
+  }
+
+  function handlePageChange(nextPage: number) {
+    if (nextPage < 1 || nextPage > totalPages || nextPage === safePage) return;
+    setPage(nextPage);
     scrollFeedToTop();
   }
 
@@ -150,7 +187,10 @@ export function FragmentsView({
           <button
             type="button"
             className={styles.dateChip}
-            onClick={() => setSelectedDate("")}
+            onClick={() => {
+              setSelectedDate("");
+              setPage(1);
+            }}
             aria-label="清除日期筛选"
           >
             <span>{selectedDate.replaceAll("-", ".")}</span>
@@ -268,10 +308,10 @@ export function FragmentsView({
       sidebarBottom={sidebarBottom}
     >
       <ul className="fragment-list">
-        {filtered.length === 0 ? (
+        {paged.length === 0 ? (
           <li className="admin-empty">暂时还没有记下碎碎念。</li>
         ) : (
-          filtered.map((item) => (
+          paged.map((item) => (
             <li key={item.id} className="fragment-item">
               <div className="fragment-head">
                 <span className="fragment-date">
@@ -294,6 +334,48 @@ export function FragmentsView({
           ))
         )}
       </ul>
+
+      {totalPages > 1 && (
+        <nav className="fragment-pager" aria-label="碎碎念分页">
+          <button
+            type="button"
+            className="pager-btn"
+            disabled={safePage <= 1}
+            onClick={() => handlePageChange(safePage - 1)}
+            aria-label="上一页"
+          >
+            ←
+          </button>
+          <div className="pager-numbers">
+            {pageItems.map((item, idx) =>
+              item === "ellipsis" ? (
+                <span key={`e-${idx}`} className="pager-ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={item === safePage ? "pager-num is-active" : "pager-num"}
+                  aria-current={item === safePage ? "page" : undefined}
+                  onClick={() => handlePageChange(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+          </div>
+          <button
+            type="button"
+            className="pager-btn"
+            disabled={safePage >= totalPages}
+            onClick={() => handlePageChange(safePage + 1)}
+            aria-label="下一页"
+          >
+            →
+          </button>
+        </nav>
+      )}
     </SplitPageShell>
   );
 }

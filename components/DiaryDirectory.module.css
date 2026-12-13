@@ -434,16 +434,26 @@
 }
 
 @media (max-width: 720px) {
+  .filterRight {
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
   .mobileCalToggle {
     display: inline-flex;
+    font-size: 12.5px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .unlockChip {
     border: 0;
     background: transparent;
-    padding: 5px 2px;
+    padding: 4px 0;
     color: #7c7c7c;
-    font-size: 13px;
+    font-size: 12.5px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .unlockChipActive {

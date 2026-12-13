@@ -37,6 +37,22 @@ function Icon({ name }: { name: keyof typeof icons }) {
 const cls = (...names: (string | false | undefined)[]) =>
   names.filter(Boolean).join(" ");
 
+const MOBILE_PAGE_SIZE = 10;
+
+function getPageItems(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const items: Array<number | "ellipsis"> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) items.push("ellipsis");
+  for (let p = start; p <= end; p++) items.push(p);
+  if (end < total - 1) items.push("ellipsis");
+  items.push(total);
+  return items;
+}
+
 function getPreviewParagraphs(body: string): string[] {
   const raw = body
     .trim()
@@ -183,6 +199,16 @@ export function DiaryDirectory({
   const [selectedYear, setSelectedYear] = useState<string>(() => years[0] ?? "all");
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [mobileCalOpen, setMobileCalOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 720px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     const paramMonth = new URLSearchParams(window.location.search).get("month");
@@ -203,13 +229,33 @@ export function DiaryDirectory({
     return entries.filter((e) => e.date.startsWith(selectedYear));
   }, [entries, selectedDate, selectedYear, years]);
 
+  const totalPages = isMobile
+    ? Math.max(1, Math.ceil(filteredEntries.length / MOBILE_PAGE_SIZE))
+    : 1;
+  const safePage = Math.min(page, totalPages);
+  const visibleEntries = useMemo(() => {
+    if (!isMobile) return filteredEntries;
+    return filteredEntries.slice(
+      (safePage - 1) * MOBILE_PAGE_SIZE,
+      safePage * MOBILE_PAGE_SIZE,
+    );
+  }, [filteredEntries, isMobile, safePage]);
+  const pageItems = useMemo(
+    () => getPageItems(safePage, totalPages),
+    [safePage, totalPages],
+  );
+
   function scrollFeedToTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    if (typeof window !== "undefined" && window.innerWidth <= 720) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   function handleSelectYear(year: string) {
     setSelectedDate("");
     setSelectedYear(year);
+    setPage(1);
     if (year !== "all" && !calendarMonth.startsWith(year)) {
       const latestInYear = entries.find((e) => e.date.startsWith(year));
       if (latestInYear) {
@@ -221,13 +267,21 @@ export function DiaryDirectory({
 
   function handleSelectDate(date: string) {
     setSelectedDate((prev) => (prev === date ? "" : date));
+    setPage(1);
     scrollFeedToTop();
   }
 
   function handleResetToDiaryHome() {
     setSelectedDate("");
     setSelectedYear(years[0] ?? "all");
+    setPage(1);
     setCalendarMonth(today.slice(0, 7));
+    scrollFeedToTop();
+  }
+
+  function handlePageChange(nextPage: number) {
+    if (nextPage < 1 || nextPage > totalPages || nextPage === safePage) return;
+    setPage(nextPage);
     scrollFeedToTop();
   }
 
@@ -272,7 +326,10 @@ export function DiaryDirectory({
           <button
             type="button"
             className={styles.dateChip}
-            onClick={() => setSelectedDate("")}
+            onClick={() => {
+              setSelectedDate("");
+              setPage(1);
+            }}
             aria-label="清除日期筛选"
           >
             <span>{selectedDate.replaceAll("-", ".")}</span>
@@ -288,7 +345,7 @@ export function DiaryDirectory({
             }}
           >
             <Icon name="unlock" />
-            <span>重新上锁</span>
+            <span>上锁</span>
           </button>
         ) : lockedCount > 0 ? (
           <button
@@ -301,7 +358,7 @@ export function DiaryDirectory({
             }}
           >
             <Icon name="lock" />
-            <span>输入密码</span>
+            <span>密码</span>
           </button>
         ) : null}
         <button
@@ -461,10 +518,10 @@ export function DiaryDirectory({
             )}
           </form>
         )}
-        {filteredEntries.length === 0 ? (
+        {visibleEntries.length === 0 ? (
           <p className={styles.empty}>还没有留下日记。</p>
         ) : (
-          filteredEntries.map((entry, idx) =>
+          visibleEntries.map((entry, idx) =>
             entry.mode === "locked" ? (
               <LockedEntryCard
                 key={`locked-${entry.date}-${idx}`}
@@ -475,6 +532,47 @@ export function DiaryDirectory({
               <PublicEntryCard key={entry.id} entry={entry} />
             ),
           )
+        )}
+        {isMobile && totalPages > 1 && (
+          <nav className="fragment-pager" aria-label="日记分页">
+            <button
+              type="button"
+              className="pager-btn"
+              disabled={safePage <= 1}
+              onClick={() => handlePageChange(safePage - 1)}
+              aria-label="上一页"
+            >
+              ←
+            </button>
+            <div className="pager-numbers">
+              {pageItems.map((item, idx) =>
+                item === "ellipsis" ? (
+                  <span key={`e-${idx}`} className="pager-ellipsis" aria-hidden="true">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    className={item === safePage ? "pager-num is-active" : "pager-num"}
+                    aria-current={item === safePage ? "page" : undefined}
+                    onClick={() => handlePageChange(item)}
+                  >
+                    {item}
+                  </button>
+                ),
+              )}
+            </div>
+            <button
+              type="button"
+              className="pager-btn"
+              disabled={safePage >= totalPages}
+              onClick={() => handlePageChange(safePage + 1)}
+              aria-label="下一页"
+            >
+              →
+            </button>
+          </nav>
         )}
       </section>
     </SplitPageShell>

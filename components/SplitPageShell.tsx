@@ -44,10 +44,10 @@ export function SplitPageShell({
     ? `${subtitlePrefix} — ${settings.location}`
     : subtitlePrefix;
 
-  const navItems: Array<{ key: ActiveNavKey; label: string; href: string }> = [
-    { key: "diary", label: "日记本", href: "/diary" },
-    { key: "fragments", label: "碎碎念归档", href: "/fragments" },
-    { key: "ask", label: "匿名提问箱", href: "/ask" },
+  const navItems: Array<{ key: ActiveNavKey; label: string; shortLabel: string; href: string }> = [
+    { key: "diary", label: "日记本", shortLabel: "日记", href: "/diary" },
+    { key: "fragments", label: "碎碎念归档", shortLabel: "碎碎念", href: "/fragments" },
+    { key: "ask", label: "匿名提问箱", shortLabel: "提问", href: "/ask" },
   ];
 
   return (
@@ -85,44 +85,41 @@ export function SplitPageShell({
 
             <hr className={styles.divider} />
 
-            {/* Mobile-only quick navigation bar */}
-            <nav className={styles.mobileNav} aria-label="站内导航">
-              {navItems.map((item) => {
-                const isCurrent = item.key === activeNav;
-                return isCurrent && onCurrentNavClick ? (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`${styles.mobileNavLink} ${styles.mobileNavCurrent}`}
-                    onClick={onCurrentNavClick}
-                  >
-                    {item.label}
-                  </button>
-                ) : (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    prefetch={true}
-                    className={
-                      isCurrent
-                        ? `${styles.mobileNavLink} ${styles.mobileNavCurrent}`
-                        : styles.mobileNavLink
-                    }
-                    aria-current={isCurrent ? "page" : undefined}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-              <a
-                className={styles.mobileNavLink}
-                href={settings.xUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                X ↗
-              </a>
-            </nav>
+            {/* Mobile-only minimal top bar + compact identity (avatar & bio) */}
+            <div className={styles.mobileHeader}>
+              <div className={styles.mobileHeaderRow}>
+                <div className={styles.mobileBack}>
+                  {backLink ?? (
+                    <Link className={styles.mobileHomeLink} href="/" prefetch={true}>
+                      <span aria-hidden="true">←</span>
+                      <span>主页</span>
+                    </Link>
+                  )}
+                </div>
+                <span className={styles.mobilePageTitle}>
+                  {navItems.find((i) => i.key === activeNav)?.label}
+                </span>
+              </div>
+              <div className={styles.mobileIdentity}>
+                <picture>
+                  <source srcSet="/avatar.webp" type="image/webp" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className={styles.mobileAvatar}
+                    src="/avatar.png"
+                    alt={settings.name}
+                    width={375}
+                    height={534}
+                  />
+                </picture>
+                <div className={styles.mobileIdentityText}>
+                  <span className={styles.mobileSiteName}>{settings.name}</span>
+                  {settings.bio ? (
+                    <span className={styles.mobileBio}>{settings.bio}</span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
 
             {fixedTop}
 

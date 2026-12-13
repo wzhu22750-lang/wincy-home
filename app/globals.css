@@ -1770,6 +1770,62 @@ a:focus-visible {
   justify-content: flex-start;
 }
 
+/* ---------- 碎碎念数字分页 ---------- */
+.fragment-pager {
+  margin-top: 38px;
+  padding-top: 20px;
+  border-top: 1px solid #efefef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager-btn,
+.pager-num {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: #8c8c8c;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px 6px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.pager-btn:hover:not(:disabled),
+.pager-num:hover:not(.is-active) {
+  color: #111111;
+}
+
+.pager-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.pager-num.is-active {
+  color: #111111;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.pager-ellipsis {
+  font-size: 13px;
+  color: #b5b5b5;
+  padding: 0 2px;
+  user-select: none;
+}
+
 /* Keep consistent serif typography across diary index, reader, and admin editor. */
 .diary-page:not(.diary-index) {
   min-height: 100vh;

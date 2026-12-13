@@ -101,7 +101,7 @@
   font-size: 14px;
 }
 .item time {
-  font-family: Georgia, serif;
+  font-variant-numeric: tabular-nums;
 }
 .paper {
   min-width: 0;

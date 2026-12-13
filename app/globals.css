@@ -1659,3 +1659,20 @@ a:focus-visible {
   padding: 0;
   justify-content: flex-start;
 }
+
+/* Keep the paper and plain type confined to the diary. */
+.diary-page {
+  --line: rgba(45, 42, 33, 0.14);
+  --muted: #615f58;
+  --ink: #191916;
+  min-height: 100vh;
+  min-height: 100svh;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial,
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    linear-gradient(180deg, transparent 90px, rgba(250, 249, 245, 0.6) 510px),
+    url("/diary-paper.svg") repeat,
+    radial-gradient(ellipse at 92% 0, #e1ddd2, transparent 64%),
+    linear-gradient(135deg, #f3f2ee, #faf9f5 75%);
+}

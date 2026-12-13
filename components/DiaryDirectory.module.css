@@ -1,14 +1,6 @@
 .directory {
-  --line: #dfdfdc;
-  --muted: #676764;
-  --serif:
-    "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", serif;
-  --num: Georgia, "Times New Roman", serif;
-  --hand:
-    "Snell Roundhand", "Segoe Script", "Bradley Hand", "Kaiti SC", "Caveat",
-    cursive;
-  color: #181817;
-  font: 16px/1.75 var(--serif);
+  font-size: 16px;
+  line-height: 1.75;
   width: min(990px, 89%);
   margin: auto;
   padding-bottom: 70px;
@@ -78,12 +70,9 @@
   gap: 24px;
 }
 .brand {
-  font: 26px var(--num);
-  gap: 12px;
-}
-.brand img {
-  width: 33px;
-  height: 47px;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
 }
 .icon {
   justify-content: center;
@@ -108,39 +97,19 @@
   border-bottom: 1px solid var(--line);
 }
 .hero {
-  isolation: isolate;
-  height: 204px;
-  position: relative;
   display: flex;
   align-items: center;
-  margin: 4px 0 43px;
-}
-.hero canvas {
-  width: 65%;
-  position: absolute;
-  right: -2%;
-  bottom: 13px;
-  z-index: -1;
+  min-height: clamp(220px, 28vh, 320px);
+  padding-bottom: 32px;
 }
 .hero h1 {
-  font-size: 43px;
-  letter-spacing: 0.12em;
-  line-height: 1.5;
-  font-weight: 500;
-}
-.hero p {
-  font-size: 16px;
-  letter-spacing: 0.1em;
-  color: #5d5d59;
-  margin-top: 11px;
-}
-.script {
-  font: italic 35px/1 var(--hand);
-  letter-spacing: 0;
-  color: #595956;
-  display: inline-block;
-  transform: rotate(-8deg);
-  margin-left: 16px;
+  margin: 0;
+  font-size: clamp(34px, 3.2vw, 44px);
+  line-height: 1.28;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  word-spacing: 0.03em;
+  color: #10100f;
 }
 .shelf {
   display: grid;
@@ -158,7 +127,7 @@
   padding-bottom: 13px;
 }
 .monthbar {
-  font-size: 19px;
+  font-size: 16px;
   position: relative;
 }
 .monthbar button {
@@ -188,11 +157,13 @@
   grid-template-columns: repeat(7, 1fr);
   text-align: center;
   row-gap: 6px;
-  font: 16px var(--num);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   margin: 6px -4px 27px;
 }
 .cal small {
-  font: 13px/35px var(--serif);
+  font-size: 12px;
+  line-height: 35px;
   color: #747472;
 }
 .day {
@@ -211,7 +182,7 @@
   color: black;
 }
 .day:disabled {
-  color: #999;
+  color: #85837d;
   cursor: default;
 }
 .day.current {
@@ -238,7 +209,7 @@
   display: none;
 }
 .day.lockday:after {
-  background: white;
+  background: transparent;
   box-shadow: 0 0 0 1px #666;
 }
 .anniversary {
@@ -256,8 +227,8 @@
   border-bottom: 1px solid var(--line);
 }
 .tools h2 {
-  font-size: 22px;
-  letter-spacing: 0.1em;
+  font-size: 17px;
+  letter-spacing: 0.045em;
 }
 .tools .actions {
   gap: 20px;
@@ -271,24 +242,27 @@
   align-items: center;
   gap: 22px;
   padding: 23px 0;
-  border-bottom: 1px solid #e9e9e6;
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 .entry time {
   display: block;
-  font: 28px/1.1 var(--num);
+  font-size: 23px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .entry time small {
   display: block;
-  font: 12px/1.5 var(--serif);
+  font-size: 12px;
+  line-height: 1.5;
   color: #70706e;
   margin-top: 5px;
 }
 .entry strong {
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
 .entry .summary {
@@ -297,8 +271,8 @@
   text-overflow: ellipsis;
   overflow: hidden;
   color: var(--muted);
-  font-size: 15px;
-  margin-top: 6px;
+  font-size: 14px;
+  margin-top: 7px;
 }
 .entry > .arrow {
   justify-self: end;
@@ -333,28 +307,11 @@
     grid-template-columns: 235px 1fr;
     gap: 6%;
   }
-  .hero {
-    height: 170px;
-  }
-  .hero canvas {
-    width: 60%;
-  }
-  .hero h1 {
-    font-size: 36px;
-  }
 }
 @media (max-width: 690px) {
   .nav {
     height: 73px;
     font-size: 14px;
-  }
-  .brand {
-    font-size: 22px;
-    gap: 7px;
-  }
-  .brand img {
-    width: 26px;
-    height: 37px;
   }
   .actions,
   .tools .actions {
@@ -368,27 +325,11 @@
     gap: 6px;
   }
   .hero {
-    margin: 7px 0 20px;
-    height: clamp(151px, 38vw, 205px);
-    align-items: flex-start;
-    padding-top: 13px;
+    min-height: clamp(160px, 23svh, 220px);
+    padding-bottom: 24px;
   }
   .hero h1 {
-    font-size: 30px;
-  }
-  .script {
-    font-size: 25px;
-    margin-left: 11px;
-  }
-  .hero p {
-    font-size: 13px;
-    letter-spacing: 0.04em;
-    margin-top: 3px;
-  }
-  .hero canvas {
-    width: 85%;
-    bottom: 3px;
-    right: -3%;
+    font-size: clamp(27px, 7.7vw, 34px);
   }
   .shelf {
     display: flex;
@@ -400,7 +341,7 @@
     width: 100%;
   }
   .monthbar {
-    font-size: 18px;
+    font-size: 16px;
     padding: 0;
   }
   .smallOnly {
@@ -432,10 +373,10 @@
     gap: 14px;
   }
   .entry time {
-    font-size: 25px;
+    font-size: 21px;
   }
   .entry strong {
-    font-size: 18px;
+    font-size: 17px;
   }
   .entry .summary {
     font-size: 14px;
@@ -452,17 +393,8 @@
   .nav .solid {
     padding: 6px 9px;
   }
-  .brand {
-    font-size: 19px;
-  }
-  .hero canvas {
-    width: 82%;
-  }
   .nav .icon svg {
     display: none;
-  }
-  .hero {
-    height: 147px;
   }
 }
 .more {

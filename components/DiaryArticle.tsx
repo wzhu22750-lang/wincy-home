@@ -32,7 +32,7 @@ export function DiaryArticle({ entry }: { entry: DiaryEntry }) {
         </svg>
       )}
       <footer>
-        <em>Wincy</em>
+        <span>Wincy</span>
         <time>{time}</time>
       </footer>
     </article>

@@ -47,8 +47,8 @@
   margin-bottom: 38px;
 }
 .article h1 {
-  font-size: 30px;
-  letter-spacing: 0.06em;
+  font-size: 27px;
+  letter-spacing: 0.01em;
   margin: 21px 0 0;
   font-weight: 400;
   color: var(--ink);
@@ -57,7 +57,7 @@
   white-space: pre-wrap;
   line-height: 2.1;
   font-size: 18px;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
   margin: 1.2em 0;
 }
 .article img,
@@ -75,20 +75,14 @@
   height: auto;
 }
 .article footer {
-  text-align: right;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 12px;
   margin: 50px 0;
 }
-.article em {
-  display: block;
-  font:
-    italic 34px/1.4 "Snell Roundhand",
-    "Segoe Script",
-    "Bradley Hand",
-    "Caveat",
-    cursive;
-  color: var(--ink);
-  transform: rotate(-8deg);
-  transform-origin: right;
+.article footer time {
+  font-variant-numeric: tabular-nums;
 }
 .letter {
   margin: 22px auto 36px;
@@ -116,7 +110,7 @@
     margin-top: 37px;
   }
   .article h1 {
-    font-size: 25px;
+    font-size: 23px;
   }
   .article p {
     font-size: 17px;

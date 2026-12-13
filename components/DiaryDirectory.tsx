@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { DiaryListing } from "@/lib/diary-types";
-import { paintLake } from "./diary-lake";
 import styles from "./DiaryDirectory.module.css";
 
 const icons = {
@@ -95,11 +94,7 @@ interface DirectoryProps {
 }
 
 export function DiaryDirectory({ entries, today, admin }: DirectoryProps) {
-  const canvas = useRef<HTMLCanvasElement>(null);
   const shelf = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (canvas.current) paintLake(canvas.current);
-  }, []);
   const months = [...new Set(entries.map((e) => e.date.slice(0, 7)))];
   if (!months.length) months.push(today.slice(0, 7));
   const params = useSearchParams();
@@ -177,7 +172,7 @@ export function DiaryDirectory({ entries, today, admin }: DirectoryProps) {
     <div className={styles.directory}>
       <nav className={styles.nav}>
         <Link className={styles.brand} href="/" aria-label="Wincy 个人主页">
-          <img alt="" src="/avatar.webp" width={33} height={47} />
+          <Icon name="back" />
           Wincy
         </Link>
         {admin && (
@@ -193,17 +188,8 @@ export function DiaryDirectory({ entries, today, admin }: DirectoryProps) {
           </div>
         )}
       </nav>
-      <header className={cls(styles.hero, styles.rule)}>
-        <div>
-          <h1>
-            日记本
-            <span className={styles.script} lang="en">
-              Diary
-            </span>
-          </h1>
-          <p>有些日子，想把它们留下来。</p>
-        </div>
-        <canvas ref={canvas} width={2100} height={600} aria-hidden="true" />
+      <header className={styles.hero}>
+        <h1 lang="en">for you, i would.</h1>
       </header>
       <div ref={shelf} className={styles.shelf}>
         <aside className={cls(styles.side, !expanded && styles.fold)}>

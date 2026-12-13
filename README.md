@@ -1,6 +1,6 @@
 # Wincy · 极简黑白日记个人主页（Next.js + Supabase + Vercel）
 
-基于 **Next.js (App Router + TypeScript)** + **Supabase** + **Vercel**，首页采用黑白宋体排版，日记本采用水墨目录和白底阅读页，支持 PC 端双栏 / 手机端单栏自适应、单密码登录的在线后台、匿名提问箱以及 X 亮点自动定时同步。
+基于 **Next.js (App Router + TypeScript)** + **Supabase** + **Vercel**，首页采用黑白宋体排版，日记本采用纯文字目录和白底阅读页，支持 PC 端双栏 / 手机端单栏自适应、单密码登录的在线后台、匿名提问箱以及 X 亮点自动定时同步。
 
 ## 路由结构
 

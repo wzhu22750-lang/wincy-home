@@ -1,5 +1,7 @@
+import { unstable_cache } from "next/cache";
 import { getAdminSupabase } from "./admin-auth";
-import type { DiaryEntry, DiaryListing, DiarySummary } from "./diary-types";
+import { CACHE_TAG_DIARY } from "./cache-tags";
+import type { DiaryEntry, DiaryListing, DiarySummary, PublicDiary } from "./diary-types";
 import { sanitizeInkData } from "./reply-format";
 
 export const diaryId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -41,14 +43,16 @@ export function parseEntry(input: unknown): DiaryEntry | null {
 }
 
 // Project columns before fetching. Neither attachments nor private text enter the directory.
-async function pages<T>(fields: string, mode?: "public" | "locked"): Promise<T[]> {
+async function pages<T>(fields: string, mode?: "public" | "locked" | "visible", mediaOnly = false): Promise<T[]> {
   const db = getAdminSupabase();
   if (!db) throw new Error("Diary database unavailable");
   const rows: T[] = [];
   const size = 200;
   for (let offset = 0; ; offset += size) {
     let query = db.from("diary_entries").select(fields);
-    if (mode) query = query.eq("mode", mode);
+    if (mode === "visible") query = query.in("mode", ["public", "locked"]);
+    else if (mode) query = query.eq("mode", mode);
+    if (mediaOnly) query = query.or("image.not.is.null,ink.not.is.null");
     const { data, error } = await query
       .order("date", { ascending: false })
       .order("time", { ascending: false })
@@ -60,16 +64,29 @@ async function pages<T>(fields: string, mode?: "public" | "locked"): Promise<T[]
   }
 }
 
-export const summaries = () => pages<DiarySummary>("id,date,time,title,mode,revision");
-export const publicIds = async () =>
-  (await pages<{ id: string }>("id", "public")).map((row) => row.id);
+export const summaries = () => pages<DiarySummary>("id,date,time,title,place,weather,mode,revision");
 
-export async function directory(): Promise<DiaryListing[]> {
-  const [published, locks] = await Promise.all([
-    pages<Extract<DiaryListing, { mode: "public" }>>("id,date,time,title,body,mode", "public"),
-    pages<{ date: string }>("date", "locked"),
-  ]);
-  return [...published, ...locks.map(({ date }) => ({ date, mode: "locked" as const }))].sort(
-    (a, b) => b.date.localeCompare(a.date),
-  );
+const fetchCachedDirectory = unstable_cache(
+  async (): Promise<DiaryListing[]> => {
+    const [published, locks, media] = await Promise.all([
+      pages<Omit<PublicDiary, "hasMedia">>(
+        "id,date,time,title,body,mode,place,weather,revision",
+        "public",
+      ),
+      pages<{ date: string }>("date", "locked"),
+      pages<{ id: string }>("id", "public", true),
+    ]);
+    const ids = new Set(media.map((row) => row.id));
+    const articles = published.map((row) => ({ ...row, hasMedia: ids.has(row.id) }));
+    return [
+      ...articles,
+      ...locks.map(({ date }) => ({ date, mode: "locked" as const })),
+    ].sort((a, b) => b.date.localeCompare(a.date));
+  },
+  ["wincy-diary-directory-v1"],
+  { tags: [CACHE_TAG_DIARY], revalidate: 3600 },
+);
+
+export function directory(): Promise<DiaryListing[]> {
+  return fetchCachedDirectory();
 }

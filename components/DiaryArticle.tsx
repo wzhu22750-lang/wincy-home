@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import type { DiaryEntry } from "@/lib/diary-types";
 import styles from "./DiaryArticle.module.css";
 
-export function DiaryArticle({ entry }: { entry: DiaryEntry }) {
+export function DiaryArticle({ entry, children }: { entry: DiaryEntry; children?: ReactNode }) {
   const { date, place, weather, title, body, image, ink, time } = entry;
   const [y, m, d] = date.split("-").map(Number);
   const day = "日一二三四五六"[new Date(date + "T12:00:00Z").getUTCDay()];
@@ -31,6 +32,7 @@ export function DiaryArticle({ entry }: { entry: DiaryEntry }) {
           ))}
         </svg>
       )}
+      {children}
       <footer>
         <span>Wincy</span>
         <time>{time}</time>

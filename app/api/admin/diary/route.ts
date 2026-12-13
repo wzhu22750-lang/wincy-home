@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSupabase, isAdminAuthenticated } from "@/lib/admin-auth";
+import { CACHE_TAG_DIARY } from "@/lib/cache-tags";
 import { diaryId, entryFields, parseEntry, summaries } from "@/lib/diary-server";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +71,11 @@ async function handle(req: NextRequest) {
         .select("id")
         .maybeSingle();
       if (error) return unavailable();
-      return data ? respond({ ok: true }) : conflict();
+      if (!data) return conflict();
+      revalidateTag(CACHE_TAG_DIARY);
+      revalidatePath("/diary");
+      revalidatePath(`/diary/${id}`);
+      return respond({ ok: true });
     }
 
     if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
@@ -101,7 +107,11 @@ async function handle(req: NextRequest) {
       : table.insert(fields);
     const { data, error } = await write.select(entryFields).maybeSingle();
     if (error) return unavailable();
-    return data ? respond({ entry: data }) : conflict();
+    if (!data) return conflict();
+    revalidateTag(CACHE_TAG_DIARY);
+    revalidatePath("/diary");
+    revalidatePath(`/diary/${data.id}`);
+    return respond({ entry: data });
   } catch (err) {
     return err instanceof SyntaxError ? fail("请求格式无效") : unavailable();
   }

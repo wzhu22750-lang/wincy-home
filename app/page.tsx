@@ -2,7 +2,7 @@ import Link from "next/link";
 import { QuickNoteForm } from "@/components/QuickNoteForm";
 import { getSiteSettings } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function HomePage() {
   const settings = await getSiteSettings();
@@ -52,7 +52,7 @@ export default async function HomePage() {
           </h2>
           <ul className="index-list">
             <li className="index-item">
-              <Link className="index-link" prefetch={false} href="/diary">
+              <Link className="index-link" prefetch={true} href="/diary">
                 <span>日记本</span>
                 <span className="arrow" aria-hidden="true">→</span>
               </Link>

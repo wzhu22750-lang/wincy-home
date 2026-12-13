@@ -13,8 +13,8 @@
   --line-strong: #b5b5b5;
   --surface: #f7f7f7;
   --surface-bar: #efefef;
-  --font-serif: "Noto Serif SC", "EB Garamond", "Songti SC", "STSong", "SimSun", Georgia, serif;
-  --font-hand: "WincyCustomHand", "Caveat", "Long Cang", "Kaiti SC", "STKaiti", cursive;
+  --font-serif: var(--font-latin-serif), "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --font-hand: "WincyCustomHand", "Kaiti SC", "STKaiti", "KaiTi", "Bradley Hand", "Segoe Script", cursive;
 }
 
 *,
@@ -1653,18 +1653,18 @@ a:focus-visible {
   }
 }
 
-/* 日记目录、阅读和编辑页各自控制正文宽度。 */
-.page:has(.diary-page) {
+/* 日记目录、阅读、编辑页以及统一双栏子页面各自控制宽度与视口布局。 */
+.page:has(.diary-page),
+.page:has(.split-page) {
   max-width: none;
   padding: 0;
   justify-content: flex-start;
 }
 
-/* Keep plain type in the reader and editor, with the site’s white background. */
+/* Keep consistent serif typography across diary index, reader, and admin editor. */
 .diary-page:not(.diary-index) {
   min-height: 100vh;
   min-height: 100svh;
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial,
-    "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-serif);
 }

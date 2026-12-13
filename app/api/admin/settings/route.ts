@@ -62,5 +62,8 @@ export async function PUT(req: NextRequest) {
 
   revalidateTag(CACHE_TAG_SETTINGS);
   revalidatePath("/");
+  revalidatePath("/diary");
+  revalidatePath("/fragments");
+  revalidatePath("/ask");
   return NextResponse.json({ ok: true });
 }

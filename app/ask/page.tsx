@@ -1,14 +1,18 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { AskForm } from "@/components/AskForm";
 import { ReplyContent } from "@/components/ReplyContent";
+import { SplitPageShell } from "@/components/SplitPageShell";
+import shell from "@/components/SplitPageShell.module.css";
 import { VisitorInbox } from "@/components/VisitorInbox";
-import { getPublicQA } from "@/lib/data";
+import { getPublicQA, getSiteSettings } from "@/lib/data";
 
 export const revalidate = 3600;
 
 export default async function AskPage() {
-  const qaList = await getPublicQA();
+  const [qaList, settings] = await Promise.all([
+    getPublicQA(),
+    getSiteSettings(),
+  ]);
 
   const publicQAFallback = (
     <section aria-label="回信列表">
@@ -36,26 +40,36 @@ export default async function AskPage() {
     </section>
   );
 
+  const sidebarBottom = (
+    <>
+      <hr className={shell.sideDivider} />
+
+      <p className={shell.sideMuted}>已公开 {qaList.length} 封回信</p>
+
+      <hr className={shell.sideDivider} />
+
+      <section className={shell.sideBlock} aria-labelledby="ask-compose-heading">
+        <h2 id="ask-compose-heading" className={shell.sideLabel}>
+          匿名提问 / Ask
+        </h2>
+        <div className={shell.sideAskForm}>
+          <AskForm />
+        </div>
+      </section>
+    </>
+  );
+
   return (
-    <section className="view" aria-label="匿名提问箱">
-      <div className="subpage">
-        <header className="subpage-sticky">
-          <div className="subpage-top">
-            <Link className="back-btn" prefetch={true} href="/">
-              ← 返回
-            </Link>
-            <h1 className="subpage-title">匿名提问箱</h1>
-          </div>
-        </header>
-
-        <p className="ask-intro">欢迎来信^ ^</p>
-
-        <AskForm />
-
-        <Suspense fallback={publicQAFallback}>
-          <VisitorInbox publicQA={qaList} />
-        </Suspense>
-      </div>
-    </section>
+    <SplitPageShell
+      activeNav="ask"
+      subtitlePrefix="匿名提问箱 / Ask"
+      settings={settings}
+      ariaLabel="匿名提问箱"
+      sidebarBottom={sidebarBottom}
+    >
+      <Suspense fallback={publicQAFallback}>
+        <VisitorInbox publicQA={qaList} />
+      </Suspense>
+    </SplitPageShell>
   );
 }

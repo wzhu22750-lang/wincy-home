@@ -1,16 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
-import { FontStylesheet } from "@/components/FontStylesheet";
+import { EB_Garamond } from "next/font/google";
 import "./globals.css";
+
+const ebGaramond = EB_Garamond({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-latin-serif",
+});
 
 export const metadata: Metadata = {
   title: "Wincy · 我的日记本",
   description: "別讓我飛，將我溫柔豢養 · 北京 · 冬 · 我的日记本",
 };
-
-const GOOGLE_FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=EB+Garamond:wght@400;500&family=Long+Cang&family=Noto+Serif+SC:wght@400;500&display=swap";
 
 function getCustomHandFontCss(): string | null {
   const fontsDir = path.join(process.cwd(), "public", "fonts");
@@ -35,11 +39,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" className={ebGaramond.variable}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <FontStylesheet href={GOOGLE_FONTS_HREF} />
         {CUSTOM_HAND_FONT_CSS ? <style>{CUSTOM_HAND_FONT_CSS}</style> : null}
       </head>
       <body>

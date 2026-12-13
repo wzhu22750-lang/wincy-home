@@ -76,7 +76,7 @@ export function AskForm({ diaryId }: { diaryId?: string }) {
       notifyLetterSent();
       setContent("");
       setJustSentToken(json.item.receiptToken);
-      setFeedback(diaryId ? "已寄出，可在匿名提问箱的「私密回信」查看回复。" : "已寄出，可在下方「私密回信」查看回信。");
+      setFeedback(diaryId ? "已寄出，可在匿名提问箱的「私密回信」查看回复。" : "已寄出，可在左侧「私密回信」查看回信。");
     } catch {
       setFeedback("刚刚没寄出去，稍后再试一次。");
     } finally {

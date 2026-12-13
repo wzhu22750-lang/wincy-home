@@ -1660,8 +1660,8 @@ a:focus-visible {
   justify-content: flex-start;
 }
 
-/* Keep the paper and plain type confined to the diary. */
-.diary-page {
+/* Only the reader and editor use paper. The directory keeps its ink landscape. */
+.diary-page:not(.diary-index) {
   --line: rgba(45, 42, 33, 0.14);
   --muted: #615f58;
   --ink: #191916;

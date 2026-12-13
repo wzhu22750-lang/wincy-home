@@ -25,7 +25,7 @@ export default async function DiaryPage() {
     );
   const today = formatDateLabel(new Date().toISOString()).replaceAll(".", "-");
   return (
-    <div className="diary-page">
+    <div className="diary-page diary-index">
       <DiaryDirectory entries={entries} admin={admin} today={today} />
     </div>
   );

@@ -2,87 +2,177 @@
 
 import { Fragment, useMemo, useRef, useState } from "react";
 import type { FragmentItem, SiteSettings } from "@/lib/types";
+import { DiaryCalendar } from "./DiaryCalendar";
+import styles from "./DiaryDirectory.module.css";
 import { QuickNoteForm } from "./QuickNoteForm";
 import { SplitPageShell } from "./SplitPageShell";
 import shell from "./SplitPageShell.module.css";
 
+const icons = {
+  close: "M6 6l12 12m0-12L6 18",
+  cal: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
+};
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
+function extractDate(item: FragmentItem): string {
+  const m = item.dateLabel.match(/^(\d{4})[.\-/](\d{2})[.\-/](\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const pub = item.publishedAt?.match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
+  return pub ?? "";
+}
+
 function extractYear(item: FragmentItem): string {
-  const fromLabel = item.dateLabel.match(/^(\d{4})/)?.[1];
-  if (fromLabel) return fromLabel;
-  const fromPublished = item.publishedAt?.match(/^(\d{4})/)?.[1];
-  return fromPublished ?? "其他";
+  const d = extractDate(item);
+  return d ? d.slice(0, 4) : "其他";
 }
 
 export function FragmentsView({
   fragments,
+  today,
   settings,
 }: {
   fragments: FragmentItem[];
+  today: string;
   settings: SiteSettings;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const normalized = useMemo(
+    () => fragments.map((item) => ({ ...item, date: extractDate(item) })),
+    [fragments],
+  );
+
   const yearArchives = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of fragments) {
+    for (const item of normalized) {
       const y = extractYear(item);
       counts.set(y, (counts.get(y) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [fragments]);
+  }, [normalized]);
 
   const years = useMemo(() => yearArchives.map(([y]) => y), [yearArchives]);
+  const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>("all");
+  const [selectedDate, setSelectedDate] = useState<string>("");
+  const [mobileCalOpen, setMobileCalOpen] = useState(false);
 
   const filtered = useMemo(() => {
-    if (selectedYear === "all") return fragments;
-    return fragments.filter((item) => extractYear(item) === selectedYear);
-  }, [fragments, selectedYear]);
+    if (selectedDate) {
+      return normalized.filter((item) => item.date === selectedDate);
+    }
+    if (selectedYear === "all") return normalized;
+    return normalized.filter((item) => extractYear(item) === selectedYear);
+  }, [normalized, selectedDate, selectedYear]);
 
-  function handleSelectYear(year: string) {
-    setSelectedYear(year);
+  function scrollFeedToTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const fixedTop =
-    years.length > 0 ? (
-      <div className={shell.filterRow}>
-        <nav className={shell.yearTabs} aria-label="按年份筛选">
-          {years.map((year) => {
-            const active = selectedYear === year;
-            return (
-              <Fragment key={year}>
-                <button
-                  type="button"
-                  className={
-                    active ? `${shell.yearTab} ${shell.yearTabActive}` : shell.yearTab
-                  }
-                  aria-pressed={active}
-                  onClick={() => handleSelectYear(year)}
-                >
-                  {year}
-                </button>
-                <span className={shell.yearDot} aria-hidden="true">
-                  ·
-                </span>
-              </Fragment>
-            );
-          })}
+  function handleSelectYear(year: string) {
+    setSelectedDate("");
+    setSelectedYear(year);
+    if (year !== "all" && !calendarMonth.startsWith(year)) {
+      const latestInYear = normalized.find((item) => item.date.startsWith(year));
+      if (latestInYear) {
+        setCalendarMonth(latestInYear.date.slice(0, 7));
+      }
+    }
+    scrollFeedToTop();
+  }
+
+  function handleSelectDate(date: string) {
+    setSelectedDate((prev) => (prev === date ? "" : date));
+    scrollFeedToTop();
+  }
+
+  function handleResetHome() {
+    setSelectedDate("");
+    setSelectedYear("all");
+    setCalendarMonth(today.slice(0, 7));
+    scrollFeedToTop();
+  }
+
+  const fixedTop = (
+    <div className={shell.filterRow}>
+      <nav className={shell.yearTabs} aria-label="按年份筛选">
+        {years.map((year) => {
+          const active = !selectedDate && selectedYear === year;
+          return (
+            <Fragment key={year}>
+              <button
+                type="button"
+                className={
+                  active ? `${shell.yearTab} ${shell.yearTabActive}` : shell.yearTab
+                }
+                aria-pressed={active}
+                onClick={() => handleSelectYear(year)}
+              >
+                {year}
+              </button>
+              <span className={shell.yearDot} aria-hidden="true">
+                ·
+              </span>
+            </Fragment>
+          );
+        })}
+        <button
+          type="button"
+          className={
+            !selectedDate && selectedYear === "all"
+              ? `${shell.yearTab} ${shell.yearTabActive}`
+              : shell.yearTab
+          }
+          aria-pressed={!selectedDate && selectedYear === "all"}
+          onClick={() => handleSelectYear("all")}
+        >
+          全部
+        </button>
+      </nav>
+
+      <div className={styles.filterRight}>
+        {selectedDate && (
           <button
             type="button"
-            className={
-              selectedYear === "all"
-                ? `${shell.yearTab} ${shell.yearTabActive}`
-                : shell.yearTab
-            }
-            aria-pressed={selectedYear === "all"}
-            onClick={() => handleSelectYear("all")}
+            className={styles.dateChip}
+            onClick={() => setSelectedDate("")}
+            aria-label="清除日期筛选"
           >
-            全部
+            <span>{selectedDate.replaceAll("-", ".")}</span>
+            <Icon name="close" />
           </button>
-        </nav>
+        )}
+        <button
+          type="button"
+          className={
+            mobileCalOpen
+              ? `${styles.mobileCalToggle} ${styles.mobileCalToggleOpen}`
+              : styles.mobileCalToggle
+          }
+          aria-expanded={mobileCalOpen}
+          onClick={() => setMobileCalOpen((v) => !v)}
+        >
+          <Icon name="cal" />
+          <span>{mobileCalOpen ? "收起" : "月历"}</span>
+        </button>
       </div>
-    ) : null;
+    </div>
+  );
 
   const sidebarBottom = (
     <>
@@ -97,7 +187,7 @@ export function FragmentsView({
         ) : (
           <ul className={shell.sideList}>
             {yearArchives.map(([year, count]) => {
-              const active = selectedYear === year;
+              const active = !selectedDate && selectedYear === year;
               return (
                 <li key={year}>
                   <button
@@ -143,8 +233,38 @@ export function FragmentsView({
       settings={settings}
       ariaLabel="碎碎念归档"
       scrollRef={scrollRef}
-      onCurrentNavClick={() => handleSelectYear("all")}
+      onCurrentNavClick={handleResetHome}
       fixedTop={fixedTop}
+      hideSidebarTopOnMobile={true}
+      mobileTopExtra={
+        mobileCalOpen ? (
+          <div className={styles.mobileCalBox}>
+            <DiaryCalendar
+              entries={normalized}
+              today={today}
+              month={calendarMonth}
+              selectedDate={selectedDate}
+              unitLabel="条碎碎念"
+              onChangeMonth={setCalendarMonth}
+              onSelectDate={(date) => {
+                handleSelectDate(date);
+                setMobileCalOpen(false);
+              }}
+            />
+          </div>
+        ) : undefined
+      }
+      sidebarTop={
+        <DiaryCalendar
+          entries={normalized}
+          today={today}
+          month={calendarMonth}
+          selectedDate={selectedDate}
+          unitLabel="条碎碎念"
+          onChangeMonth={setCalendarMonth}
+          onSelectDate={(date) => handleSelectDate(date)}
+        />
+      }
       sidebarBottom={sidebarBottom}
     >
       <ul className="fragment-list">

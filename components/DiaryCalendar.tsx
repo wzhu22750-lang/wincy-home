@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import type { DiaryListing } from "@/lib/diary-types";
 import styles from "./DiaryDirectory.module.css";
 
 const icons = {
@@ -43,33 +42,40 @@ function dayOfWeek(date: string) {
   return new Date(`${date}T12:00:00Z`).getUTCDay();
 }
 
-interface DiaryCalendarProps {
-  entries: DiaryListing[];
+export interface CalendarEntry {
+  date: string;
+  mode?: string;
+}
+
+interface DiaryCalendarProps<T extends CalendarEntry> {
+  entries: T[];
   today: string;
   month: string;
   selectedDate: string;
+  unitLabel?: string;
   onChangeMonth: (nextMonth: string) => void;
-  onSelectDate: (date: string, list: DiaryListing[]) => void;
+  onSelectDate: (date: string, list: T[]) => void;
 }
 
-export function DiaryCalendar({
+export function DiaryCalendar<T extends CalendarEntry>({
   entries,
   today,
   month,
   selectedDate,
+  unitLabel = "篇日记",
   onChangeMonth,
   onSelectDate,
-}: DiaryCalendarProps) {
+}: DiaryCalendarProps<T>) {
   const selectableMonths = useMemo(() => {
     const set = new Set<string>([today.slice(0, 7), month]);
     for (const entry of entries) {
-      set.add(entry.date.slice(0, 7));
+      if (entry.date.length >= 7) set.add(entry.date.slice(0, 7));
     }
     return [...set].sort((a, b) => b.localeCompare(a));
   }, [entries, today, month]);
 
   const monthEntriesByDate = useMemo(() => {
-    const map = new Map<string, DiaryListing[]>();
+    const map = new Map<string, T[]>();
     for (const entry of entries) {
       if (entry.date.startsWith(month)) {
         const list = map.get(entry.date) ?? [];
@@ -154,7 +160,7 @@ export function DiaryCalendar({
               disabled={!hasEntry}
               style={i === 0 ? { gridColumnStart: firstDayOffset + 1 } : undefined}
               aria-label={
-                hasEntry ? `${dateStr}，${dayList.length} 篇日记` : dateStr
+                hasEntry ? `${dateStr}，${dayList.length} ${unitLabel}` : dateStr
               }
               aria-current={isToday ? "date" : undefined}
               aria-pressed={isSelected || undefined}

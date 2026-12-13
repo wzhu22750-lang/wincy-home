@@ -227,15 +227,31 @@ function Reader({
   );
 }
 
-// Retain only this tab's public snapshot. Refresh it in the background so that
+// Retain only this tab's snapshot. Refresh it in the background so that
 // returning from a long read never waits for a database round trip.
 function useDirectory(initial: DiaryListing[]) {
   const [entries, setEntries] = useState(initial);
+  const tagRef = useRef<string | null>(null);
+
+  async function refreshNow(force = false) {
+    try {
+      const res = await fetch("/api/diary", {
+        cache: "no-store",
+        headers: !force && tagRef.current ? { "If-None-Match": tagRef.current } : {},
+      });
+      if (res.ok) {
+        setEntries(await res.json());
+        tagRef.current = res.headers.get("ETag");
+      }
+    } catch {
+      // Keep the last successful view when offline.
+    }
+  }
+
   useEffect(() => {
     setEntries(initial);
     const controller = new AbortController();
     let pending = false;
-    let tag: string | null = null;
     async function refresh() {
       if (document.hidden || pending) return;
       pending = true;
@@ -243,11 +259,11 @@ function useDirectory(initial: DiaryListing[]) {
         const res = await fetch("/api/diary", {
           cache: "no-store",
           signal: controller.signal,
-          headers: tag ? { "If-None-Match": tag } : {},
+          headers: tagRef.current ? { "If-None-Match": tagRef.current } : {},
         });
         if (res.ok) {
           setEntries(await res.json());
-          tag = res.headers.get("ETag");
+          tagRef.current = res.headers.get("ETag");
         }
       } catch {
         // Keep the last successful view when offline.
@@ -263,19 +279,23 @@ function useDirectory(initial: DiaryListing[]) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [initial]);
-  return entries;
+
+  return { entries, refreshNow };
 }
 
 export function DiaryBook({
   initial,
+  initialUnlocked = false,
   today,
   settings,
 }: {
   initial: DiaryListing[];
+  initialUnlocked?: boolean;
   today: string;
   settings: SiteSettings;
 }) {
-  const entries = useDirectory(initial);
+  const { entries, refreshNow } = useDirectory(initial);
+  const [unlocked, setUnlocked] = useState(initialUnlocked);
   const [admin, setAdmin] = useState(() => cachedAdminStatus ?? false);
   const path = usePathname();
   const id = path === "/diary" ? null : path.split("/")[2]?.toLowerCase();
@@ -287,6 +307,21 @@ export function DiaryBook({
   const entry = published[pos];
   const last = useRef(path);
   const [origin, setOrigin] = useState<string | null>(null);
+
+  async function handleUnlocked() {
+    setUnlocked(true);
+    await refreshNow(true);
+  }
+
+  async function handleLock() {
+    await fetch("/api/diary/unlock", { method: "DELETE" }).catch(() => {});
+    setUnlocked(false);
+    await refreshNow(true);
+  }
+
+  useEffect(() => {
+    setUnlocked(initialUnlocked);
+  }, [initialUnlocked]);
 
   useEffect(() => {
     if (cachedAdminStatus !== null) return;
@@ -328,6 +363,9 @@ export function DiaryBook({
           entries={entries}
           today={today}
           admin={admin}
+          unlocked={unlocked}
+          onUnlocked={handleUnlocked}
+          onLock={handleLock}
           settings={settings}
         />
       </div>

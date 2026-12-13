@@ -13,6 +13,7 @@ import styles from "./DiaryDirectory.module.css";
 
 const icons = {
   lock: "M6 10h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0V7a4 4 0 1 1 8 0v3m-4 4v3",
+  unlock: "M6 10h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 7.6-1.7M12 14v3",
   close: "M6 6l12 12m0-12L6 18",
   cal: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
 };
@@ -79,14 +80,26 @@ function PublicEntryCard({ entry }: { entry: PublicDiary }) {
   );
 }
 
-function LockedEntryCard({ date }: { date: string }) {
+function LockedEntryCard({
+  date,
+  onRequestUnlock,
+}: {
+  date: string;
+  onRequestUnlock: () => void;
+}) {
   return (
     <article className={cls(styles.entry, styles.entryLocked)}>
-      <div className={styles.entryMeta}>{date.replaceAll("-", ".")}</div>
-      <div className={styles.lockedRow}>
-        <Icon name="lock" />
-        <span>这一页只写给自己。</span>
-      </div>
+      <button
+        type="button"
+        className={styles.lockedTrigger}
+        onClick={onRequestUnlock}
+      >
+        <div className={styles.entryMeta}>{date.replaceAll("-", ".")}</div>
+        <div className={styles.lockedRow}>
+          <Icon name="lock" />
+          <span>这一页需要密码才能翻开。</span>
+        </div>
+      </button>
     </article>
   );
 }
@@ -95,6 +108,9 @@ interface DirectoryProps {
   entries: DiaryListing[];
   today: string;
   admin: boolean;
+  unlocked: boolean;
+  onUnlocked: () => Promise<void>;
+  onLock: () => Promise<void>;
   settings: SiteSettings;
 }
 
@@ -102,9 +118,55 @@ export function DiaryDirectory({
   entries,
   today,
   admin,
+  unlocked,
+  onUnlocked,
+  onLock,
   settings,
 }: DirectoryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  const lockedCount = useMemo(
+    () => entries.filter((e) => e.mode === "locked").length,
+    [entries],
+  );
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [unlockError, setUnlockError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  function openUnlockPrompt() {
+    setUnlockOpen(true);
+    setUnlockError("");
+    scrollFeedToTop();
+    window.setTimeout(() => passwordInputRef.current?.focus(), 40);
+  }
+
+  async function handleUnlockSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!password.trim() || submitting) return;
+    setSubmitting(true);
+    setUnlockError("");
+    try {
+      const res = await fetch("/api/diary/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: password.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setUnlockError(data.error || "密码不正确。");
+        return;
+      }
+      setPassword("");
+      setUnlockOpen(false);
+      await onUnlocked();
+    } catch {
+      setUnlockError("网络异常，请稍后再试。");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const yearArchives = useMemo(() => {
     const counts = new Map<string, number>();
@@ -217,6 +279,31 @@ export function DiaryDirectory({
             <Icon name="close" />
           </button>
         )}
+        {unlocked ? (
+          <button
+            type="button"
+            className={styles.unlockChip}
+            onClick={() => {
+              void onLock();
+            }}
+          >
+            <Icon name="unlock" />
+            <span>重新上锁</span>
+          </button>
+        ) : lockedCount > 0 ? (
+          <button
+            type="button"
+            className={cls(styles.unlockChip, unlockOpen && styles.unlockChipActive)}
+            aria-expanded={unlockOpen}
+            onClick={() => {
+              if (unlockOpen) setUnlockOpen(false);
+              else openUnlockPrompt();
+            }}
+          >
+            <Icon name="lock" />
+            <span>输入密码</span>
+          </button>
+        ) : null}
         <button
           type="button"
           className={cls(styles.mobileCalToggle, mobileCalOpen && styles.mobileCalToggleOpen)}
@@ -326,6 +413,54 @@ export function DiaryDirectory({
       sidebarBottom={sidebarBottom}
     >
       <section className={styles.feed} aria-label="日记列表">
+        {!unlocked && unlockOpen && (
+          <form
+            className={styles.unlockBox}
+            onSubmit={handleUnlockSubmit}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setUnlockOpen(false);
+            }}
+          >
+            <div className={styles.unlockHead}>
+              <span className={styles.unlockTitle}>
+                输入密码，解锁其余 {lockedCount} 篇日记
+              </span>
+              <button
+                type="button"
+                className={styles.unlockClose}
+                aria-label="关闭密码框"
+                onClick={() => setUnlockOpen(false)}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className={styles.unlockFormRow}>
+              <input
+                ref={passwordInputRef}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                className={styles.unlockInput}
+                placeholder="请输入日记本密码"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={submitting}
+              />
+              <button
+                type="submit"
+                className={styles.unlockSubmit}
+                disabled={submitting || !password.trim()}
+              >
+                {submitting ? "验证中…" : "解锁"}
+              </button>
+            </div>
+            {unlockError && (
+              <p className={styles.unlockError} role="alert">
+                {unlockError}
+              </p>
+            )}
+          </form>
+        )}
         {filteredEntries.length === 0 ? (
           <p className={styles.empty}>还没有留下日记。</p>
         ) : (
@@ -334,6 +469,7 @@ export function DiaryDirectory({
               <LockedEntryCard
                 key={`locked-${entry.date}-${idx}`}
                 date={entry.date}
+                onRequestUnlock={openUnlockPrompt}
               />
             ) : (
               <PublicEntryCard key={entry.id} entry={entry} />

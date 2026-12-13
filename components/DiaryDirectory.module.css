@@ -121,6 +121,22 @@
   color: #8c8c8c;
 }
 
+.lockedTrigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.lockedTrigger:hover .lockedRow {
+  color: #111111;
+}
+
 .lockedRow {
   display: inline-flex;
   align-items: center;
@@ -128,12 +144,133 @@
   font-size: 14.5px;
   color: #7c7c7c;
   margin-top: 2px;
+  transition: color 0.16s ease;
 }
 
 .lockedRow svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
+}
+
+.unlockChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #e4e4e4;
+  background: #ffffff;
+  color: #555555;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.unlockChip:hover,
+.unlockChipActive {
+  border-color: #111111;
+  color: #111111;
+  background: #fafafa;
+}
+
+.unlockChip svg {
+  width: 12.5px;
+  height: 12.5px;
+}
+
+.unlockBox {
+  padding: 16px 18px;
+  border: 1px solid #e6e6e6;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.unlockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.unlockTitle {
+  font-size: 13.5px;
+  color: #333333;
+  letter-spacing: 0.015em;
+}
+
+.unlockClose {
+  border: 0;
+  background: transparent;
+  color: #8c8c8c;
+  padding: 2px;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.unlockClose:hover {
+  color: #111111;
+}
+
+.unlockClose svg {
+  width: 14px;
+  height: 14px;
+}
+
+.unlockFormRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.unlockInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #dcdcdc;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #111111;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.16s ease;
+}
+
+.unlockInput:focus {
+  border-color: #111111;
+}
+
+.unlockSubmit {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid #111111;
+  border-radius: 3px;
+  background: #111111;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.unlockSubmit:hover:not(:disabled) {
+  opacity: 0.84;
+}
+
+.unlockSubmit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.unlockError {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: #b42318;
 }
 
 .empty {

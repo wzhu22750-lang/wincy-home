@@ -90,3 +90,30 @@ const fetchCachedDirectory = unstable_cache(
 export function directory(): Promise<DiaryListing[]> {
   return fetchCachedDirectory();
 }
+
+const fetchCachedUnlockedDirectory = unstable_cache(
+  async (): Promise<DiaryListing[]> => {
+    const [visible, media] = await Promise.all([
+      pages<Omit<DiaryEntry, "image" | "ink">>(
+        "id,date,time,title,body,mode,place,weather,revision",
+        "visible",
+      ),
+      pages<{ id: string }>("id", "visible", true),
+    ]);
+    const ids = new Set(media.map((row) => row.id));
+    return visible
+      .map((row) => ({
+        ...row,
+        mode: "public" as const,
+        hasMedia: ids.has(row.id),
+        ...(row.mode === "locked" ? { wasLocked: true } : {}),
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  },
+  ["wincy-diary-unlocked-directory-v1"],
+  { tags: [CACHE_TAG_DIARY], revalidate: 3600 },
+);
+
+export function unlockedDirectory(): Promise<DiaryListing[]> {
+  return fetchCachedUnlockedDirectory();
+}

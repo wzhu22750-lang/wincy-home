@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DiaryBook } from "@/components/DiaryBook";
 import { getSiteSettings } from "@/lib/data";
-import { directory } from "@/lib/diary-server";
+import { isDiaryUnlocked } from "@/lib/diary-auth";
+import { directory, unlockedDirectory } from "@/lib/diary-server";
 import { formatDateLabel } from "@/lib/supabase";
 
 export async function DiaryView({ id }: { id?: string }) {
+  const unlocked = await isDiaryUnlocked();
   const [entries, settings] = await Promise.all([
-    directory().catch(() => null),
+    (unlocked ? unlockedDirectory() : directory()).catch(() => null),
     getSiteSettings(),
   ]);
   if (!entries)
@@ -24,5 +26,12 @@ export async function DiaryView({ id }: { id?: string }) {
     notFound();
   }
   const today = formatDateLabel(new Date().toISOString()).replaceAll(".", "-");
-  return <DiaryBook initial={entries} today={today} settings={settings} />;
+  return (
+    <DiaryBook
+      initial={entries}
+      initialUnlocked={unlocked}
+      today={today}
+      settings={settings}
+    />
+  );
 }

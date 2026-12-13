@@ -1,15 +1,18 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { directory } from "@/lib/diary-server";
+import { isDiaryUnlocked } from "@/lib/diary-auth";
+import { directory, unlockedDirectory } from "@/lib/diary-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const entries = await directory();
+    const unlocked = await isDiaryUnlocked();
+    const entries = unlocked ? await unlockedDirectory() : await directory();
     const tag = '"' + createHash("sha256").update(JSON.stringify(entries)).digest("hex") + '"';
     const headers = {
-      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      "Cache-Control": "private, no-cache",
+      Vary: "Cookie",
       ETag: tag,
     };
     if (request.headers.get("if-none-match") === tag) {

@@ -22,6 +22,7 @@ export type DiarySummary = Pick<
 export type PublicDiary = Omit<DiaryEntry, "image" | "ink" | "mode"> & {
   mode: "public";
   hasMedia: boolean;
+  wasLocked?: boolean;
 };
 
 export type DiaryListing = { date: string; mode: "locked" } | PublicDiary;

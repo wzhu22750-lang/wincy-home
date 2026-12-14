@@ -93,6 +93,7 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [modeFilter, setModeFilter] = useState<"all" | "public" | "locked" | "private">("all");
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,7 +159,7 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
             ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
           }
           if (deleted) entries = entries.filter((row) => row.id !== deleted);
-          setLibrary({ entries, draft, draftVersion });
+          setLibrary({ entries, draft, draftVersion, featuredId: library.featuredId });
           setEditing(null);
           setFeedback(warning || (saved ? "已保存 · " + modes[saved.mode] : ""));
           if (startNew) window.history.replaceState(null, "", "/admin/diary");
@@ -244,8 +245,6 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
       setTogglingId(null);
     }
   }
-
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   function scrollTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });

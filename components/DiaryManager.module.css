@@ -75,6 +75,42 @@
   color: white;
   background: #383838;
 }
+.sideWriteBtn {
+  width: 100%;
+  border: 0;
+  background: #111111;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  padding: 10px 16px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.14s ease;
+}
+.sideWriteBtn:hover:not(:disabled) {
+  background: #333333;
+}
+.sideWriteBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.sideWriteBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mobileWriteBtn {
+  border: 0;
+  background: #111111;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.mobileWriteBtn:disabled {
+  opacity: 0.45;
+}
 .wrap p[role="alert"] {
   border-left: 2px solid #111111;
   padding-left: 12px;

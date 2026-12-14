@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import adminStyles from "@/app/admin/AdminLayout.module.css";
 import type { DiaryEntry, DiarySummary } from "@/lib/diary-types";
 import { DiaryArticle } from "./DiaryArticle";
 import { HandwritingPad } from "./HandwritingPad";
+import { Magnetic } from "./Magnetic";
+import { MorphAvatar, MorphName } from "./MorphAvatar";
 import styles from "./DiaryManager.module.css";
 
 type Library = {
@@ -110,12 +113,16 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
     };
   }, [startNew]);
 
-  const years = useMemo(() => {
-    if (!library) return [];
-    const set = new Set<string>();
-    for (const row of library.entries) set.add(row.date.slice(0, 4));
-    return [...set].sort((a, b) => b.localeCompare(a));
+  const yearCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of library?.entries ?? []) {
+      const y = row.date.slice(0, 4);
+      map.set(y, (map.get(y) ?? 0) + 1);
+    }
+    return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [library]);
+
+  const years = useMemo(() => yearCounts.map(([y]) => y), [yearCounts]);
 
   const counts = useMemo(() => {
     const rows = library?.entries ?? [];
@@ -238,168 +245,342 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
     }
   }
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  function scrollTop() {
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
-    <section className={styles.wrap}>
-      <header className={styles.nav}>
-        <Link href="/admin">← 站长后台</Link>
-        <div className={styles.row}>
-          <Link href="/diary">查看日记本 ↗</Link>
-          <button className={styles.primary} disabled={loading || !library} onClick={() => open()}>
-            写日记
+    <div className={`split-page ${adminStyles.wrapper}`} aria-label="日记管理">
+      <div className={adminStyles.layout}>
+        {/* 左栏：固定头部 + 独立滚动日记列表 */}
+        <div className={adminStyles.main}>
+          <div className={adminStyles.mainFixed}>
+            <div className={adminStyles.topBar}>
+              <Magnetic strength={4}>
+                <Link className={adminStyles.backHome} href="/admin">
+                  ← 返回站长后台 / Admin
+                </Link>
+              </Magnetic>
+              <div className={adminStyles.mobileOnly}>
+                <button
+                  className={styles.mobileWriteBtn}
+                  disabled={loading || !library}
+                  onClick={() => open()}
+                >
+                  写日记
+                </button>
+              </div>
+            </div>
+
+            <header className={adminStyles.header}>
+              <MorphAvatar className={adminStyles.avatar} alt="Wincy" />
+              <div className={adminStyles.identity}>
+                <MorphName className={adminStyles.siteName}>Wincy</MorphName>
+                <p className={adminStyles.subtitle}>
+                  日记管理 / Diary Admin
+                  {library
+                    ? ` — 共 ${counts.total} 篇 · 公开 ${counts.public} · 留锁 ${counts.locked}`
+                    : ""}
+                </p>
+              </div>
+            </header>
+
+            <hr className={adminStyles.divider} />
+
+            {/* 移动端筛选栏（PC 端已移至右栏） */}
+            {library && library.entries.length > 0 && (
+              <div className={adminStyles.mobileOnly}>
+                <div className={styles.filterBar}>
+                  <nav className={styles.filterGroup} aria-label="按年份筛选">
+                    {years.map((y) => (
+                      <Fragment key={y}>
+                        <button
+                          type="button"
+                          className={yearFilter === y ? styles.filterActive : styles.filterBtn}
+                          onClick={() => setYearFilter(y)}
+                        >
+                          {y}
+                        </button>
+                        <span className={styles.dot} aria-hidden="true">
+                          ·
+                        </span>
+                      </Fragment>
+                    ))}
+                    <button
+                      type="button"
+                      className={yearFilter === "all" ? styles.filterActive : styles.filterBtn}
+                      onClick={() => setYearFilter("all")}
+                    >
+                      全部年份
+                    </button>
+                  </nav>
+                  <nav className={styles.filterGroup} aria-label="按可见性筛选">
+                    {(
+                      [
+                        ["all", "全部"],
+                        ["public", "公开"],
+                        ["locked", "留锁"],
+                        ["private", "隐藏"],
+                      ] as const
+                    ).map(([key, label], idx) => (
+                      <Fragment key={key}>
+                        {idx > 0 && (
+                          <span className={styles.dot} aria-hidden="true">
+                            ·
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          className={modeFilter === key ? styles.filterActive : styles.filterBtn}
+                          onClick={() => setModeFilter(key)}
+                        >
+                          {label}
+                        </button>
+                      </Fragment>
+                    ))}
+                  </nav>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div ref={scrollRef} className={adminStyles.scrollArea}>
+            {feedback && (
+              <p className={styles.status} role="status">
+                {feedback}
+              </p>
+            )}
+            {loading && (
+              <p className={styles.status} role="status">
+                正在读取…
+              </p>
+            )}
+            {!loading && !library && (
+              <button className={styles.link} onClick={() => window.location.reload()}>
+                重新加载
+              </button>
+            )}
+            {library?.draft && (
+              <button
+                className={styles.resume}
+                disabled={loading}
+                onClick={() => open(library.draft?.id)}
+              >
+                <span>继续写未完成草稿 · {library.draft.title || library.draft.date}</span>
+                <span>→</span>
+              </button>
+            )}
+            {library && filteredEntries.length === 0 && !library.draft && (
+              <p className={styles.empty}>
+                {library.entries.length === 0 ? "还没有日记。" : "当前筛选条件下没有日记。"}
+              </p>
+            )}
+            {filteredEntries.map((row) => {
+              const meta = [row.place?.trim(), row.weather?.trim()].filter(Boolean).join(" · ");
+              const isBusy = togglingId === row.id;
+              return (
+                <div className={styles.item} key={row.id}>
+                  <button
+                    type="button"
+                    className={styles.itemBtn}
+                    onClick={() => open(row.id)}
+                    disabled={loading}
+                  >
+                    <time dateTime={row.date}>{row.date.replaceAll("-", ".")}</time>
+                    <span className={styles.itemMain}>
+                      <span className={styles.itemTitle}>{row.title || "无题"}</span>
+                      {meta && <span className={styles.itemMeta}>{meta}</span>}
+                    </span>
+                  </button>
+                  <div className={styles.quickModes} role="group" aria-label="快捷切换可见性">
+                    {row.mode === "public" && (
+                      <button
+                        type="button"
+                        className={
+                          library?.featuredId === row.id
+                            ? styles.featuredPillActive
+                            : styles.featuredPill
+                        }
+                        aria-pressed={library?.featuredId === row.id}
+                        disabled={loading || isBusy}
+                        onClick={() => void quickSetFeatured(row)}
+                        title="设为首页「日记精选」"
+                      >
+                        {library?.featuredId === row.id ? "★ 精选" : "☆ 精选"}
+                      </button>
+                    )}
+                    {(
+                      [
+                        ["public", "公开"],
+                        ["locked", "留锁"],
+                        ["private", "隐藏"],
+                      ] as const
+                    ).map(([modeKey, label]) => {
+                      const active = row.mode === modeKey;
+                      return (
+                        <button
+                          key={modeKey}
+                          type="button"
+                          className={active ? styles.modePillActive : styles.modePill}
+                          aria-pressed={active}
+                          disabled={loading || isBusy || active}
+                          onClick={() => void quickSetMode(row, modeKey)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 右栏：PC 端固定操作与筛选侧边栏 */}
+        <aside className={adminStyles.sidebar} aria-label="日记管理侧边栏">
+          <button
+            type="button"
+            className={styles.sideWriteBtn}
+            disabled={loading || !library}
+            onClick={() => open()}
+          >
+            写一篇新日记
           </button>
-        </div>
-      </header>
-      <div className={styles.headBlock}>
-        <h1 className={styles.heading}>日记管理</h1>
-        {library && (
-          <p className={styles.stats}>
-            共记录了 {counts.total} 篇日记 · 公开 {counts.public} · 留锁 {counts.locked} · 隐藏{" "}
-            {counts.private}
-          </p>
-        )}
-      </div>
-      {feedback && (
-        <p className={styles.status} role="status">
-          {feedback}
-        </p>
-      )}
-      {loading && (
-        <p className={styles.status} role="status">
-          正在读取…
-        </p>
-      )}
-      {!loading && !library && (
-        <button className={styles.link} onClick={() => window.location.reload()}>
-          重新加载
-        </button>
-      )}
-      {library?.draft && (
-        <button
-          className={styles.resume}
-          disabled={loading}
-          onClick={() => open(library.draft?.id)}
-        >
-          <span>继续写未完成草稿 · {library.draft.title || library.draft.date}</span>
-          <span>→</span>
-        </button>
-      )}
-      {library && library.entries.length > 0 && (
-        <div className={styles.filterBar}>
-          <nav className={styles.filterGroup} aria-label="按年份筛选">
-            {years.map((y) => (
-              <Fragment key={y}>
-                <button
-                  type="button"
-                  className={yearFilter === y ? styles.filterActive : styles.filterBtn}
-                  onClick={() => setYearFilter(y)}
-                >
-                  {y}
-                </button>
-                <span className={styles.dot} aria-hidden="true">
-                  ·
-                </span>
-              </Fragment>
-            ))}
-            <button
-              type="button"
-              className={yearFilter === "all" ? styles.filterActive : styles.filterBtn}
-              onClick={() => setYearFilter("all")}
-            >
-              全部年份
-            </button>
-          </nav>
-          <nav className={styles.filterGroup} aria-label="按可见性筛选">
-            {(
-              [
-                ["all", "全部"],
-                ["public", "公开"],
-                ["locked", "留锁"],
-                ["private", "隐藏"],
-              ] as const
-            ).map(([key, label], idx) => (
-              <Fragment key={key}>
-                {idx > 0 && (
-                  <span className={styles.dot} aria-hidden="true">
-                    ·
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className={modeFilter === key ? styles.filterActive : styles.filterBtn}
-                  onClick={() => setModeFilter(key)}
-                >
-                  {label}
-                </button>
-              </Fragment>
-            ))}
-          </nav>
-        </div>
-      )}
-      {library && filteredEntries.length === 0 && !library.draft && (
-        <p className={styles.empty}>
-          {library.entries.length === 0 ? "还没有日记。" : "当前筛选条件下没有日记。"}
-        </p>
-      )}
-      {filteredEntries.map((row) => {
-        const meta = [row.place?.trim(), row.weather?.trim()].filter(Boolean).join(" · ");
-        const isBusy = togglingId === row.id;
-        return (
-          <div className={styles.item} key={row.id}>
-            <button
-              type="button"
-              className={styles.itemBtn}
-              onClick={() => open(row.id)}
-              disabled={loading}
-            >
-              <time dateTime={row.date}>{row.date.replaceAll("-", ".")}</time>
-              <span className={styles.itemMain}>
-                <span className={styles.itemTitle}>{row.title || "无题"}</span>
-                {meta && <span className={styles.itemMeta}>{meta}</span>}
-              </span>
-            </button>
-            <div className={styles.quickModes} role="group" aria-label="快捷切换可见性">
-              {row.mode === "public" && (
+
+          <hr className={adminStyles.sideDivider} />
+
+          <section className={adminStyles.sideBlock} aria-labelledby="diary-mode-heading">
+            <h2 id="diary-mode-heading" className={adminStyles.sideLabel}>
+              可见性 / Visibility
+            </h2>
+            <ul className={adminStyles.sideList}>
+              {(
+                [
+                  ["all", "全部日记", counts.total],
+                  ["public", "公开", counts.public],
+                  ["locked", "留锁（密码可看）", counts.locked],
+                  ["private", "完全隐藏", counts.private],
+                ] as const
+              ).map(([key, label, count]) => {
+                const active = modeFilter === key;
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className={
+                        active
+                          ? `${adminStyles.sideLink} ${adminStyles.sideLinkCurrent}`
+                          : adminStyles.sideLink
+                      }
+                      onClick={() => {
+                        setModeFilter(key);
+                        scrollTop();
+                      }}
+                    >
+                      <span>{label}</span>
+                      <span className={adminStyles.sideMeta}>
+                        <span className={adminStyles.sideBadge}>({count})</span>
+                        <span className={adminStyles.sideArrow} aria-hidden="true">
+                          →
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <hr className={adminStyles.sideDivider} />
+
+          <section className={adminStyles.sideBlock} aria-labelledby="diary-year-heading">
+            <h2 id="diary-year-heading" className={adminStyles.sideLabel}>
+              年份 / Archives
+            </h2>
+            <ul className={adminStyles.sideList}>
+              <li>
                 <button
                   type="button"
                   className={
-                    library?.featuredId === row.id
-                      ? styles.featuredPillActive
-                      : styles.featuredPill
+                    yearFilter === "all"
+                      ? `${adminStyles.sideLink} ${adminStyles.sideLinkCurrent}`
+                      : adminStyles.sideLink
                   }
-                  aria-pressed={library?.featuredId === row.id}
-                  disabled={loading || isBusy}
-                  onClick={() => void quickSetFeatured(row)}
-                  title="设为首页「日记精选」"
+                  onClick={() => {
+                    setYearFilter("all");
+                    scrollTop();
+                  }}
                 >
-                  {library?.featuredId === row.id ? "★ 精选" : "☆ 精选"}
+                  <span>全部年份</span>
+                  <span className={adminStyles.sideMeta}>
+                    <span className={adminStyles.sideBadge}>({counts.total})</span>
+                    <span className={adminStyles.sideArrow} aria-hidden="true">
+                      →
+                    </span>
+                  </span>
                 </button>
-              )}
-              {(
-                [
-                  ["public", "公开"],
-                  ["locked", "留锁"],
-                  ["private", "隐藏"],
-                ] as const
-              ).map(([modeKey, label]) => {
-                const active = row.mode === modeKey;
+              </li>
+              {yearCounts.map(([y, count]) => {
+                const active = yearFilter === y;
                 return (
-                  <button
-                    key={modeKey}
-                    type="button"
-                    className={active ? styles.modePillActive : styles.modePill}
-                    aria-pressed={active}
-                    disabled={loading || isBusy || active}
-                    onClick={() => void quickSetMode(row, modeKey)}
-                  >
-                    {label}
-                  </button>
+                  <li key={y}>
+                    <button
+                      type="button"
+                      className={
+                        active
+                          ? `${adminStyles.sideLink} ${adminStyles.sideLinkCurrent}`
+                          : adminStyles.sideLink
+                      }
+                      onClick={() => {
+                        setYearFilter(y);
+                        scrollTop();
+                      }}
+                    >
+                      <span>{y}</span>
+                      <span className={adminStyles.sideMeta}>
+                        <span className={adminStyles.sideBadge}>({count})</span>
+                        <span className={adminStyles.sideArrow} aria-hidden="true">
+                          →
+                        </span>
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
-          </div>
-        );
-      })}
-    </section>
+            </ul>
+          </section>
+
+          <hr className={adminStyles.sideDivider} />
+
+          <section className={adminStyles.sideBlock} aria-labelledby="diary-links-heading">
+            <h2 id="diary-links-heading" className={adminStyles.sideLabel}>
+              跳转 / Links
+            </h2>
+            <ul className={adminStyles.sideList}>
+              <li>
+                <Link className={adminStyles.sideLink} href="/diary">
+                  <span>查看前台日记本</span>
+                  <span className={adminStyles.sideArrow} aria-hidden="true">
+                    ↗
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link className={adminStyles.sideLink} href="/admin">
+                  <span>返回站长后台</span>
+                  <span className={adminStyles.sideArrow} aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+              </li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
   );
 }
 

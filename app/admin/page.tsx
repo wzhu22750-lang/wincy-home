@@ -10,8 +10,11 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import { Magnetic } from "@/components/Magnetic";
+import { MorphAvatar, MorphName } from "@/components/MorphAvatar";
 import { ReplyContent } from "@/components/ReplyContent";
 import { UnderlineTabs } from "@/components/UnderlineTabs";
+import adminStyles from "./AdminLayout.module.css";
 import { buildReceiptUrl } from "@/lib/receipt-client";
 import {
   parseReplyContent,
@@ -591,20 +594,133 @@ export default function AdminPage() {
         ? privateInbox
         : publicInbox;
 
-  return (
-    <section className="view" aria-label="站长后台">
-      <div className="subpage">
-        <header className={`subpage-sticky ${isScrolled ? "is-scrolled" : ""}`}>
-          <div className="subpage-top">
-            <Link className="back-btn" prefetch={false} href="/">
-              ← 返回主页
-            </Link>
-            <h1 className="subpage-title">站长后台</h1>
-            {authenticated && <Link className="back-btn" prefetch={false} href="/admin/diary">管理日记 →</Link>}
-          </div>
+  // 未登录 / 加载中 / 未配置密码：保持极简单栏居中
+  if (loading || !passwordConfigured || !authenticated) {
+    return (
+      <section className="view" aria-label="站长后台">
+        <div className="subpage">
+          <header className={`subpage-sticky ${isScrolled ? "is-scrolled" : ""}`}>
+            <div className="subpage-top">
+              <Link className="back-btn" prefetch={false} href="/">
+                ← 返回主页
+              </Link>
+              <h1 className="subpage-title">站长后台</h1>
+              <span />
+            </div>
+          </header>
 
-          {!loading && passwordConfigured && authenticated ? (
-            <>
+          {loadError && (
+            <div className="admin-notice" role="alert">
+              <p>{loadError}</p>
+              <button
+                className="admin-btn-outline"
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  void loadAdminData();
+                }}
+              >
+                重新加载
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <p className="admin-empty">正在读取状态……</p>
+          ) : loadError ? null : !passwordConfigured ? (
+            <div className="admin-notice">
+              <p>
+                服务端尚未设置 <code>ADMIN_PASSWORD</code> 环境变量。
+              </p>
+              <p>请在 Vercel 环境变量（或本地 <code>.env.local</code>）中配置后台密码后刷新页面。</p>
+            </div>
+          ) : (
+            <form className="admin-panel" onSubmit={handleLogin}>
+              <p className="ask-intro">输入密码以进入日记本后台。</p>
+              <label className="field">
+                <span className="field-label">访问密码</span>
+                <input
+                  className="field-input"
+                  type="password"
+                  autoComplete="current-password"
+                  enterKeyHint="go"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="请输入密码"
+                />
+              </label>
+              <div className="admin-row">
+                <span className="note-feedback" role="status" style={{ margin: 0 }}>
+                  {loginFeedback}
+                </span>
+                <button className="admin-btn" type="submit" disabled={loginPending}>
+                  进入
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const adminNavItems: Array<{ key: AdminTab; label: string; badge?: string }> = [
+    {
+      key: "profile",
+      label: "资料与此刻",
+      badge: nowSuggestion ? "新建议" : undefined,
+    },
+    {
+      key: "fragments",
+      label: "碎碎念",
+      badge: draftFragments.length > 0 ? `草稿 ${draftFragments.length}` : `${publishedFragments.length}`,
+    },
+    {
+      key: "inbox",
+      label: "收件箱",
+      badge: unreadCount > 0 ? `待回 ${unreadCount}` : `${inbox.length}`,
+    },
+  ];
+
+  return (
+    <div className={`split-page ${adminStyles.wrapper}`} aria-label="站长后台">
+      <div className={adminStyles.layout}>
+        {/* 左栏：固定头部 + 独立滚动工作区 */}
+        <div className={adminStyles.main}>
+          <div className={adminStyles.mainFixed}>
+            <div className={adminStyles.topBar}>
+              <Magnetic strength={4}>
+                <Link className={adminStyles.backHome} prefetch={false} href="/">
+                  ← 返回主页 / Home
+                </Link>
+              </Magnetic>
+              <div className={adminStyles.mobileOnly}>
+                <Link className={adminStyles.backHome} prefetch={false} href="/admin/diary">
+                  管理日记 →
+                </Link>
+              </div>
+            </div>
+
+            <header className={adminStyles.header}>
+              <MorphAvatar className={adminStyles.avatar} alt={name || "Wincy"} />
+              <div className={adminStyles.identity}>
+                <MorphName className={adminStyles.siteName}>{name || "Wincy"}</MorphName>
+                <p className={adminStyles.subtitle}>
+                  站长后台 / Admin —{" "}
+                  {activeTab === "profile"
+                    ? "资料与此刻"
+                    : activeTab === "fragments"
+                      ? "碎碎念管理"
+                      : "匿名收件箱"}
+                </p>
+              </div>
+            </header>
+
+            <hr className={adminStyles.divider} />
+
+            {/* 移动端顶部 Tab 切换（PC 端移至右栏） */}
+            <div className={adminStyles.mobileOnly}>
               <div className="admin-nav">
                 <UnderlineTabs
                   ariaLabel="后台模块切换"
@@ -632,8 +748,10 @@ export default function AdminPage() {
                   退出
                 </button>
               </div>
+            </div>
 
-              {activeTab === "inbox" ? (
+            {activeTab === "inbox" ? (
+              <div className={adminStyles.subnavBar}>
                 <div className="inbox-subnav">
                   <UnderlineTabs
                     ariaLabel="收件箱分类"
@@ -644,9 +762,30 @@ export default function AdminPage() {
                       setInboxBanner("");
                     }}
                     options={[
-                      { key: "pending", label: <>待回复 <span className="inbox-count">({pendingInbox.length})</span></> },
-                      { key: "private", label: <>私密回信 <span className="inbox-count">({privateInbox.length})</span></> },
-                      { key: "public", label: <>公开回信 <span className="inbox-count">({publicInbox.length})</span></> },
+                      {
+                        key: "pending",
+                        label: (
+                          <>
+                            待回复 <span className="inbox-count">({pendingInbox.length})</span>
+                          </>
+                        ),
+                      },
+                      {
+                        key: "private",
+                        label: (
+                          <>
+                            私密回信 <span className="inbox-count">({privateInbox.length})</span>
+                          </>
+                        ),
+                      },
+                      {
+                        key: "public",
+                        label: (
+                          <>
+                            公开回信 <span className="inbox-count">({publicInbox.length})</span>
+                          </>
+                        ),
+                      },
                     ]}
                   />
                   <button
@@ -657,58 +796,24 @@ export default function AdminPage() {
                     {fontLabOpen ? "收起字库试打" : "字库试打"}
                   </button>
                 </div>
-              ) : null}
-            </>
-          ) : null}
-        </header>
+              </div>
+            ) : null}
+          </div>
 
-        {loadError && (
-          <div className="admin-notice" role="alert">
-            <p>{loadError}</p>
-            <button className="admin-btn-outline" type="button" onClick={() => {
-              if (!authenticated) setLoading(true);
-              void loadAdminData();
-            }}>
-              重新加载
-            </button>
-          </div>
-        )}
-        {loading ? (
-          <p className="admin-empty">正在读取状态……</p>
-        ) : loadError && !authenticated ? null : !passwordConfigured ? (
-          <div className="admin-notice">
-            <p>
-              服务端尚未设置 <code>ADMIN_PASSWORD</code> 环境变量。
-            </p>
-            <p>请在 Vercel 环境变量（或本地 <code>.env.local</code>）中配置后台密码后刷新页面。</p>
-          </div>
-        ) : !authenticated ? (
-          <form className="admin-panel" onSubmit={handleLogin}>
-            <p className="ask-intro">输入密码以进入日记本后台。</p>
-            <label className="field">
-              <span className="field-label">访问密码</span>
-              <input
-                className="field-input"
-                type="password"
-                autoComplete="current-password"
-                enterKeyHint="go"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="请输入密码"
-              />
-            </label>
-            <div className="admin-row">
-              <span className="note-feedback" role="status" style={{ margin: 0 }}>
-                {loginFeedback}
-              </span>
-              <button className="admin-btn" type="submit" disabled={loginPending}>
-                进入
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div>
+          <div className={adminStyles.scrollArea}>
+            {loadError && (
+              <div className="admin-notice" role="alert">
+                <p>{loadError}</p>
+                <button
+                  className="admin-btn-outline"
+                  type="button"
+                  onClick={() => void loadAdminData()}
+                >
+                  重新加载
+                </button>
+              </div>
+            )}
+
             {!supabaseConfigured && (
               <div className="admin-notice" style={{ marginBottom: 24 }}>
                 <p>
@@ -1272,8 +1377,103 @@ export default function AdminPage() {
             )}
             </div>
           </div>
-        )}
+        </div>
+
+        {/* 右栏：PC 端固定导航与快捷入口 */}
+        <aside className={adminStyles.sidebar} aria-label="后台侧边栏">
+          <section className={adminStyles.sideBlock} aria-labelledby="admin-modules-heading">
+            <h2 id="admin-modules-heading" className={adminStyles.sideLabel}>
+              模块 / Modules
+            </h2>
+            <ul className={adminStyles.sideList}>
+              {adminNavItems.map((item) => {
+                const isCurrent = activeTab === item.key;
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      className={
+                        isCurrent
+                          ? `${adminStyles.sideLink} ${adminStyles.sideLinkCurrent}`
+                          : adminStyles.sideLink
+                      }
+                      aria-current={isCurrent ? "page" : undefined}
+                      onClick={() => {
+                        setActiveTab(item.key);
+                        setEditingMsgId(null);
+                      }}
+                    >
+                      <span>{item.label}</span>
+                      <span className={adminStyles.sideMeta}>
+                        {item.badge ? (
+                          <span className={adminStyles.sideBadge}>{item.badge}</span>
+                        ) : null}
+                        <span className={adminStyles.sideArrow} aria-hidden="true">
+                          →
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <hr className={adminStyles.sideDivider} />
+
+          <section className={adminStyles.sideBlock} aria-labelledby="admin-shortcuts-heading">
+            <h2 id="admin-shortcuts-heading" className={adminStyles.sideLabel}>
+              日记 / Diary
+            </h2>
+            <ul className={adminStyles.sideList}>
+              <li>
+                <Link className={adminStyles.sideLink} prefetch={false} href="/admin/diary">
+                  <span>管理日记</span>
+                  <span className={adminStyles.sideArrow} aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link className={adminStyles.sideLink} prefetch={false} href="/admin/diary?new=1">
+                  <span>写一篇新日记</span>
+                  <span className={adminStyles.sideArrow} aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+              </li>
+              <li>
+                <Link className={adminStyles.sideLink} prefetch={false} href="/diary">
+                  <span>前台日记本</span>
+                  <span className={adminStyles.sideArrow} aria-hidden="true">
+                    ↗
+                  </span>
+                </Link>
+              </li>
+            </ul>
+          </section>
+
+          <hr className={adminStyles.sideDivider} />
+
+          <div className={adminStyles.sideStats}>
+            <p>已发碎碎念 {publishedFragments.length} 条</p>
+            <p>待回复来信 {pendingInbox.length} 封</p>
+            <p>已公开回信 {publicInbox.length} 封</p>
+          </div>
+
+          <hr className={adminStyles.sideDivider} />
+
+          <Magnetic strength={3}>
+            <button
+              className={adminStyles.logoutBtn}
+              type="button"
+              onClick={handleLogout}
+            >
+              退出登录 →
+            </button>
+          </Magnetic>
+        </aside>
       </div>
-    </section>
+    </div>
   );
 }

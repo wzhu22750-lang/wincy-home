@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { captureDiaryTitleRect } from "@/lib/diary-morph";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { captureDiaryTitleRect, consumeArticleExitRect } from "@/lib/diary-morph";
 import type { DiaryListing, PublicDiary } from "@/lib/diary-types";
 import type { SiteSettings } from "@/lib/types";
 import { DiaryCalendar } from "./DiaryCalendar";
@@ -72,12 +72,40 @@ function getPreviewParagraphs(body: string): string[] {
 
 function PublicEntryCard({
   entry,
+  directoryActive,
   bloomDelay,
 }: {
   entry: PublicDiary;
+  directoryActive: boolean;
   bloomDelay?: number;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    if (!directoryActive) return;
+    const prev = consumeArticleExitRect(entry.id);
+    if (!prev || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const h2 = titleRef.current;
+    if (!h2) return;
+    const next = h2.getBoundingClientRect();
+    if (next.width <= 0 || next.height <= 0) return;
+    const dx = prev.left - next.left;
+    const dy = prev.top - next.top;
+    const scale = Math.max(0.7, Math.min(1.5, prev.height / next.height));
+    h2.style.transformOrigin = "0 0";
+    h2.style.willChange = "transform";
+    const anim = h2.animate(
+      [
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
+        { transform: "translate3d(0, 0, 0) scale(1)" },
+      ],
+      { duration: 480, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+    );
+    anim.onfinish = () => {
+      h2.style.willChange = "";
+    };
+  }, [directoryActive, entry.id]);
+
   const meta = [
     entry.date.replaceAll("-", "."),
     entry.place?.trim(),
@@ -139,6 +167,7 @@ interface DirectoryProps {
   entries: DiaryListing[];
   today: string;
   admin: boolean;
+  active?: boolean;
   unlocked: boolean;
   onUnlocked: () => Promise<void>;
   onLock: () => Promise<void>;
@@ -149,6 +178,7 @@ export function DiaryDirectory({
   entries,
   today,
   admin,
+  active = true,
   unlocked,
   onUnlocked,
   onLock,
@@ -192,9 +222,9 @@ export function DiaryDirectory({
       }
       setPassword("");
       setUnlockOpen(false);
-      await onUnlocked();
       setJustUnlocked(true);
-      window.setTimeout(() => setJustUnlocked(false), 900);
+      await onUnlocked();
+      window.setTimeout(() => setJustUnlocked(false), 1400);
     } catch {
       setUnlockError("网络异常，请稍后再试。");
     } finally {
@@ -523,8 +553,9 @@ export function DiaryDirectory({
               <PublicEntryCard
                 key={entry.id}
                 entry={entry}
+                directoryActive={active}
                 bloomDelay={
-                  justUnlocked && entry.wasLocked ? Math.min(idx * 25, 220) : undefined
+                  justUnlocked && entry.wasLocked ? Math.min(idx * 45, 450) : undefined
                 }
               />
             ),

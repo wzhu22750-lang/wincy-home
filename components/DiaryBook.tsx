@@ -363,6 +363,7 @@ export function DiaryBook({
           entries={entries}
           today={today}
           admin={admin}
+          active={!id}
           unlocked={unlocked}
           onUnlocked={handleUnlocked}
           onLock={handleLock}

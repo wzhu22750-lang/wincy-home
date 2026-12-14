@@ -54,8 +54,8 @@ function useFlipMorph<T extends HTMLElement>(slot: string) {
             { transform: "translate3d(0, 0, 0) scale(1)" },
           ],
           {
-            duration: 380,
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+            duration: 580,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
           },
         );
         anim.onfinish = () => {

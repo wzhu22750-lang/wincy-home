@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { consumeDiaryTitleRect } from "@/lib/diary-morph";
+import { captureArticleExitRect, consumeDiaryTitleRect } from "@/lib/diary-morph";
 import type { DiaryEntry } from "@/lib/diary-types";
 import styles from "./DiaryArticle.module.css";
 
@@ -14,41 +14,57 @@ export function DiaryArticle({ entry, children }: { entry: DiaryEntry; children?
 
   useLayoutEffect(() => {
     if (!id) return;
-    const prev = consumeDiaryTitleRect(id);
-    if (!prev || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const h1 = titleRef.current;
-    if (h1) {
-      const next = h1.getBoundingClientRect();
-      if (next.width > 0 && next.height > 0) {
-        const dx = prev.left - next.left;
-        const dy = prev.top - next.top;
-        const scale = Math.max(0.65, Math.min(1.4, prev.height / next.height));
-        h1.style.transformOrigin = "0 0";
-        h1.style.willChange = "transform";
-        const anim = h1.animate(
+    // Capture title rect when clicking any link returning to the diary directory
+    const onPointerDown = (e: PointerEvent) => {
+      const link = (e.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      if (href === "/diary" || href.startsWith("/diary?")) {
+        captureArticleExitRect(id, titleRef.current);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
+
+    const prev = consumeDiaryTitleRect(id);
+    if (prev && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const h1 = titleRef.current;
+      if (h1) {
+        const next = h1.getBoundingClientRect();
+        if (next.width > 0 && next.height > 0) {
+          const dx = prev.left - next.left;
+          const dy = prev.top - next.top;
+          const scale = Math.max(0.65, Math.min(1.4, prev.height / next.height));
+          h1.style.transformOrigin = "0 0";
+          h1.style.willChange = "transform";
+          const anim = h1.animate(
+            [
+              { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
+              { transform: "translate3d(0, 0, 0) scale(1)" },
+            ],
+            { duration: 480, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+          );
+          anim.onfinish = () => {
+            h1.style.willChange = "";
+          };
+        }
+      }
+
+      const content = contentRef.current;
+      if (content) {
+        content.animate(
           [
-            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` },
-            { transform: "translate3d(0, 0, 0) scale(1)" },
+            { opacity: 0, transform: "translate3d(0, 12px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
           ],
-          { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          { duration: 380, delay: 70, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" },
         );
-        anim.onfinish = () => {
-          h1.style.willChange = "";
-        };
       }
     }
 
-    const content = contentRef.current;
-    if (content) {
-      content.animate(
-        [
-          { opacity: 0, transform: "translate3d(0, 8px, 0)" },
-          { opacity: 1, transform: "translate3d(0, 0, 0)" },
-        ],
-        { duration: 300, delay: 50, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
-      );
-    }
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, { capture: true });
+    };
   }, [id]);
 
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import styles from "./DiaryDirectory.module.css";
 
 const icons = {
@@ -87,14 +87,12 @@ export function DiaryCalendar<T extends CalendarEntry>({
   }, [entries, month]);
 
   const prevMonthRef = useRef(month);
-  const [slideDir, setSlideDir] = useState<"prev" | "next" | null>(null);
-
-  useEffect(() => {
-    if (prevMonthRef.current !== month) {
-      setSlideDir(month > prevMonthRef.current ? "next" : "prev");
-      prevMonthRef.current = month;
-    }
-  }, [month]);
+  const slideDirRef = useRef<"prev" | "next" | null>(null);
+  if (prevMonthRef.current !== month) {
+    slideDirRef.current = month > prevMonthRef.current ? "next" : "prev";
+    prevMonthRef.current = month;
+  }
+  const slideDir = slideDirRef.current;
 
   const [calYear, calMonthNum] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(calYear, calMonthNum, 0)).getUTCDate();

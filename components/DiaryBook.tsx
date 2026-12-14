@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { setArticleTurnDirection } from "@/lib/diary-morph";
 import type { DiaryEntry, DiaryListing, PublicDiary } from "@/lib/diary-types";
 import type { SiteSettings } from "@/lib/types";
 import { AskForm } from "./AskForm";
@@ -9,6 +10,7 @@ import { DiaryArticle } from "./DiaryArticle";
 import { DiaryCalendar } from "./DiaryCalendar";
 import { DiaryDirectory } from "./DiaryDirectory";
 import { DiaryLink, openDiary } from "./DiaryLink";
+import { Magnetic } from "./Magnetic";
 import { QuickNoteForm } from "./QuickNoteForm";
 import { SplitPageShell } from "./SplitPageShell";
 import shell from "./SplitPageShell.module.css";
@@ -44,11 +46,41 @@ function Reader({
   const [attempt, setAttempt] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState(entry.date.slice(0, 7));
   const scrollRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCalendarMonth(entry.date.slice(0, 7));
     scrollRef.current?.scrollTo({ top: 0 });
+    if (progressRef.current) progressRef.current.style.transform = "scaleX(0)";
   }, [entry.id, entry.date]);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const bar = progressRef.current;
+    if (!bar) return;
+
+    const update = () => {
+      let ratio = 0;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 8) {
+        ratio = scroller.scrollTop / (scroller.scrollHeight - scroller.clientHeight);
+      } else {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - window.innerHeight;
+        ratio = max > 8 ? window.scrollY / max : 0;
+      }
+      bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio)).toFixed(4)})`;
+    };
+
+    update();
+    scroller?.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update, { passive: true });
+    return () => {
+      scroller?.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [entry.id]);
 
   useEffect(() => {
     if (!entry.hasMedia) return;
@@ -151,6 +183,9 @@ function Reader({
 
   return (
     <div className="diary-page">
+      <div className={styles.readProgress} aria-hidden="true">
+        <div ref={progressRef} className={styles.readProgressFill} />
+      </div>
       <SplitPageShell
         activeNav="diary"
         subtitlePrefix="日记本 / Diary"
@@ -163,7 +198,11 @@ function Reader({
           </DiaryLink>
         }
         topRight={
-          random ? <DiaryLink href={"/diary/" + random}>随便翻一页</DiaryLink> : undefined
+          random ? (
+            <span onPointerDown={() => setArticleTurnDirection("random")}>
+              <DiaryLink href={"/diary/" + random}>随便翻一页</DiaryLink>
+            </span>
+          ) : undefined
         }
         onCurrentNavClick={() => openDiary(back)}
         hideSidebarTopOnMobile={true}
@@ -213,12 +252,26 @@ function Reader({
             </details>
             <nav className={styles.pager}>
               {previous ? (
-                <DiaryLink href={"/diary/" + previous}>← 上一篇</DiaryLink>
+                <Magnetic strength={4}>
+                  <span onPointerDown={() => setArticleTurnDirection("prev")}>
+                    <DiaryLink href={"/diary/" + previous}>← 上一篇</DiaryLink>
+                  </span>
+                </Magnetic>
               ) : (
                 <span />
               )}
-              <DiaryLink href={back}>回到目录</DiaryLink>
-              {next ? <DiaryLink href={"/diary/" + next}>下一篇 →</DiaryLink> : <span />}
+              <Magnetic strength={4}>
+                <DiaryLink href={back}>回到目录</DiaryLink>
+              </Magnetic>
+              {next ? (
+                <Magnetic strength={4}>
+                  <span onPointerDown={() => setArticleTurnDirection("next")}>
+                    <DiaryLink href={"/diary/" + next}>下一篇 →</DiaryLink>
+                  </span>
+                </Magnetic>
+              ) : (
+                <span />
+              )}
             </nav>
           </div>
         </div>

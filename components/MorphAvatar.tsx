@@ -90,6 +90,25 @@ export function MorphAvatar({
 }) {
   const imgRef = useFlipMorph<HTMLImageElement>("wincy-avatar");
 
+  function handlePointerMove(e: React.PointerEvent<HTMLImageElement>) {
+    if (e.pointerType !== "mouse") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const img = imgRef.current;
+    if (!img) return;
+    const r = img.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width - 0.5;
+    const ny = (e.clientY - r.top) / r.height - 0.5;
+    img.style.transition = "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)";
+    img.style.transform = `perspective(420px) translate3d(${(nx * 8).toFixed(2)}px, ${(ny * 8).toFixed(2)}px, 0) rotateX(${(-ny * 10).toFixed(2)}deg) rotateY(${(nx * 10).toFixed(2)}deg) scale(1.05)`;
+  }
+
+  function handlePointerLeave() {
+    const img = imgRef.current;
+    if (!img) return;
+    img.style.transition = "transform 480ms cubic-bezier(0.16, 1, 0.3, 1)";
+    img.style.transform = "";
+  }
+
   return (
     <picture>
       <source srcSet="/avatar.webp" type="image/webp" />
@@ -103,6 +122,8 @@ export function MorphAvatar({
         height={534}
         fetchPriority={fetchPriority}
         decoding="async"
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
       />
     </picture>
   );

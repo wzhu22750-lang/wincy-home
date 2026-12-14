@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { BlurText } from "@/components/BlurText";
 import { MorphAvatar, MorphName } from "@/components/MorphAvatar";
+import { NowLines } from "@/components/NowLines";
 import { QuickNoteForm } from "@/components/QuickNoteForm";
 import { getFragments, getSiteSettings } from "@/lib/data";
 import { directory, getFeaturedDiary } from "@/lib/diary-server";
@@ -61,25 +63,21 @@ export default async function HomePage() {
         <div className="identity">
           <MorphName className="site-name">{settings.name}</MorphName>
           <div className="meta-line">
-            <p className="bio">{settings.bio}</p>
+            <BlurText text={settings.bio} className="bio" />
             <p className="location">{settings.location}</p>
           </div>
         </div>
       </header>
 
-      <hr className="divider" />
+      <hr className="divider home-ink-line" />
 
       <div className="main-grid">
         <div className="left-col">
           <section aria-labelledby="heading-now">
-            <h2 id="heading-now" className="section-label">
+            <h2 id="heading-now" className="section-label home-ink-fade">
               此刻 / Now
             </h2>
-            <div className="now-list">
-              {settings.nowLines.map((line, idx) => (
-                <p key={idx}>{line}</p>
-              ))}
-            </div>
+            <NowLines lines={settings.nowLines} />
           </section>
 
           {(featuredDiary || hasOnThisDay) && (

@@ -70,12 +70,42 @@
 
 .entry {
   margin: 0;
+  position: relative;
+}
+
+.entry::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: #111111;
+  transform: scaleY(0);
+  transform-origin: top center;
+  opacity: 0;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+
+.entry:not(.entryLocked):hover::before {
+  transform: scaleY(1);
+  opacity: 0.85;
 }
 
 .entryLink {
   display: block;
   text-decoration: none;
   color: inherit;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+}
+
+.entryLink:hover {
+  transform: translateX(4px);
+}
+
+.entryLink:active {
+  transform: translateX(2px) scale(0.985);
+  opacity: 0.65;
 }
 
 .entryMeta {
@@ -197,23 +227,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-.entryUnlockBloom {
-  animation: entryBloom 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes entryBloom {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
@@ -454,7 +467,15 @@
   line-height: 26px;
   border-radius: 50%;
   display: block;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dayCell:not(:disabled):active .dayNumber {
+  transform: scale(0.84);
+}
+
+.dayCell:not(:disabled):hover::after {
+  transform: translateX(-50%) scale(1.45);
 }
 
 .dayCell:not(:disabled):hover .dayNumber {
@@ -483,6 +504,19 @@
 .dayFilled:not(:disabled):hover .dayNumber {
   background-color: #111111;
   color: #ffffff;
+  animation: dayInkPop 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes dayInkPop {
+  0% {
+    transform: scale(0.72);
+  }
+  55% {
+    transform: scale(1.09);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .dayFilled::after {
@@ -570,7 +604,6 @@
   .entryTitle,
   .dayNumber,
   .unlockBox,
-  .entryUnlockBloom,
   .calendarSlideNext,
   .calendarSlidePrev {
     animation: none;

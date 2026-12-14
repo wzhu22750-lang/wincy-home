@@ -44,6 +44,11 @@ body {
   color: #ffffff;
 }
 
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
 button:focus,
 a:focus {
   outline: none;
@@ -150,6 +155,138 @@ a:focus-visible {
   background-color: var(--line);
   border: 0;
   margin: 0;
+}
+
+/* 首页开场：宣纸落墨编排 */
+.view .header .avatar {
+  animation: headerAvatarDrop 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.view .header .site-name {
+  animation: headerTitleSettle 660ms cubic-bezier(0.16, 1, 0.3, 1) 50ms both;
+}
+
+.view .header .meta-line {
+  animation: inkSettle 560ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.home-ink-line {
+  transform-origin: left center;
+  animation: inkRuleDraw 760ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+.home-ink-fade {
+  animation: inkSettle 480ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.home-ink-drop {
+  animation: inkDrop 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.main-grid .index-item {
+  position: relative;
+  animation: indexSlideIn 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.main-grid .index-item:nth-child(1) { animation-delay: 180ms; }
+.main-grid .index-item:nth-child(2) { animation-delay: 250ms; }
+.main-grid .index-item:nth-child(3) { animation-delay: 320ms; }
+.main-grid .index-item:nth-child(4) { animation-delay: 390ms; }
+
+.main-grid .index-item::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 2px;
+  height: 18px;
+  background: var(--ink);
+  transform: translateY(-50%) scaleY(0);
+  transform-origin: center;
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+
+.main-grid .index-item:hover::before {
+  transform: translateY(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.main-grid .home-footnotes,
+.main-grid .quick-note {
+  animation: inkSettle 580ms cubic-bezier(0.16, 1, 0.3, 1) 440ms both;
+}
+
+@keyframes headerAvatarDrop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.94);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes headerTitleSettle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    letter-spacing: 0.08em;
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    letter-spacing: -0.01em;
+  }
+}
+
+@keyframes indexSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes inkRuleDraw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes inkDrop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes inkSettle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* ---------- PC 端双栏主体（与示意图严格一致） ---------- */
@@ -295,7 +432,16 @@ a:focus-visible {
   font-size: 17px;
   letter-spacing: 0.02em;
   width: 100%;
-  transition: opacity 0.2s ease;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease;
+}
+
+.index-link:hover {
+  transform: translateX(6px);
+}
+
+.index-link:active {
+  transform: translateX(3px) scale(0.985);
+  opacity: 0.65;
 }
 
 .index-link .arrow {
@@ -1749,6 +1895,23 @@ a:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .view,
+  .view .header .avatar,
+  .view .header .site-name,
+  .view .header .meta-line,
+  .home-ink-line,
+  .home-ink-fade,
+  .home-ink-drop,
+  .main-grid .index-item,
+  .main-grid .home-footnotes,
+  .main-grid .quick-note,
+  .page-slide-next,
+  .page-slide-prev,
+  .note-form-sent,
+  .note-feedback,
+  .blur-glyph,
+  .ink-brush-wipe,
+  .ink-bleed,
+  .gliding-tab-bar,
   .tab-stage,
   .subtab-stage,
   .inbox-editor,
@@ -1799,7 +1962,171 @@ a:focus-visible {
   min-height: 30px;
   padding: 4px 6px;
   cursor: pointer;
-  transition: color 0.16s ease;
+  transition: color 160ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pager-btn:active:not(:disabled),
+.pager-num:active:not(.is-active) {
+  transform: scale(0.88);
+}
+
+/* 翻页方向滑入 */
+.page-slide-next {
+  animation: pageSlideNext 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.page-slide-prev {
+  animation: pageSlidePrev 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pageSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pageSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 碎碎念条目悬停左墨线 */
+.fragment-item {
+  position: relative;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fragment-item::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: #111111;
+  transform: scaleY(0);
+  transform-origin: top center;
+  opacity: 0;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+
+.fragment-item:hover::before {
+  transform: scaleY(1);
+  opacity: 0.7;
+}
+
+/* 匿名留字寄出动效 */
+.note-form-sent {
+  animation: letterSendFly 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes letterSendFly {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  38% {
+    transform: translate3d(0, -10px, 0) scale(0.98);
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.note-feedback {
+  animation: inkSettle 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 11. 签名与此刻逐字墨晕浮现 (BlurText) */
+.blur-glyph {
+  display: inline-block;
+  animation: glyphInkBlur 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.blur-glyph-slow {
+  animation-duration: 840ms;
+}
+
+/* 落墨 1：笔锋拂纸显影（首次进入/刷新 · 慢速 1920ms） */
+.ink-brush-wipe {
+  animation: brushWipe 1920ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+
+@keyframes brushWipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.25;
+    filter: blur(2.5px);
+  }
+  to {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* 落墨 2：水墨晕开凝聚（从子页退回主页 · 零位移） */
+.ink-bleed {
+  animation: inkBleedCondense 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes inkBleedCondense {
+  from {
+    opacity: 0;
+    filter: blur(11px);
+    letter-spacing: 0.08em;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    letter-spacing: 0.02em;
+  }
+}
+
+@keyframes glyphInkBlur {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+/* 13. 年份筛选钢笔墨线滑块 */
+.gliding-tab-nav {
+  position: relative;
+  padding-bottom: 4px;
+}
+
+.gliding-tab-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: #111111;
+  pointer-events: none;
+  transition:
+    transform 340ms cubic-bezier(0.16, 1, 0.3, 1),
+    width 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease;
+  will-change: transform, width;
 }
 
 .pager-btn:hover:not(:disabled),

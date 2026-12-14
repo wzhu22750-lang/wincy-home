@@ -7,7 +7,10 @@ import type { DiaryListing, PublicDiary } from "@/lib/diary-types";
 import type { SiteSettings } from "@/lib/types";
 import { DiaryCalendar } from "./DiaryCalendar";
 import { DiaryLink } from "./DiaryLink";
+import { GlidingTabNav } from "./GlidingTabNav";
+import { Magnetic } from "./Magnetic";
 import { QuickNoteForm } from "./QuickNoteForm";
+import { SlidingCount } from "./SlidingCount";
 import { SplitPageShell } from "./SplitPageShell";
 import shell from "./SplitPageShell.module.css";
 import styles from "./DiaryDirectory.module.css";
@@ -73,11 +76,9 @@ function getPreviewParagraphs(body: string): string[] {
 function PublicEntryCard({
   entry,
   directoryActive,
-  bloomDelay,
 }: {
   entry: PublicDiary;
   directoryActive: boolean;
-  bloomDelay?: number;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -116,10 +117,7 @@ function PublicEntryCard({
   const paragraphs = getPreviewParagraphs(entry.body);
 
   return (
-    <article
-      className={cls(styles.entry, bloomDelay !== undefined && styles.entryUnlockBloom)}
-      style={bloomDelay !== undefined ? { animationDelay: `${bloomDelay}ms` } : undefined}
-    >
+    <article className={styles.entry}>
       <div onPointerDown={() => captureDiaryTitleRect(entry.id, titleRef.current)}>
         <DiaryLink className={styles.entryLink} href={`/diary/${entry.id}`}>
           <div className={styles.entryMeta}>{meta}</div>
@@ -195,7 +193,6 @@ export function DiaryDirectory({
   const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [justUnlocked, setJustUnlocked] = useState(false);
 
   function openUnlockPrompt() {
     setUnlockOpen(true);
@@ -222,9 +219,7 @@ export function DiaryDirectory({
       }
       setPassword("");
       setUnlockOpen(false);
-      setJustUnlocked(true);
       await onUnlocked();
-      window.setTimeout(() => setJustUnlocked(false), 1400);
     } catch {
       setUnlockError("网络异常，请稍后再试。");
     } finally {
@@ -248,6 +243,7 @@ export function DiaryDirectory({
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [isMobile, setIsMobile] = useState(false);
   const [page, setPage] = useState(1);
+  const [pageDir, setPageDir] = useState<"next" | "prev" | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 720px)");
@@ -328,13 +324,18 @@ export function DiaryDirectory({
 
   function handlePageChange(nextPage: number) {
     if (nextPage < 1 || nextPage > totalPages || nextPage === safePage) return;
+    setPageDir(nextPage > safePage ? "next" : "prev");
     setPage(nextPage);
     scrollFeedToTop();
   }
 
   const fixedTop = (
     <div className={shell.filterRow}>
-      <nav className={shell.yearTabs} aria-label="按年份筛选">
+      <GlidingTabNav
+        activeKey={selectedDate ? "" : selectedYear}
+        className={shell.yearTabs}
+        ariaLabel="按年份筛选"
+      >
         {years.map((year) => {
           const active = !selectedDate && selectedYear === year;
           return (
@@ -366,7 +367,7 @@ export function DiaryDirectory({
         >
           全部
         </button>
-      </nav>
+      </GlidingTabNav>
 
       <div className={styles.filterRight}>
         {selectedDate && (
@@ -384,29 +385,33 @@ export function DiaryDirectory({
           </button>
         )}
         {unlocked ? (
-          <button
-            type="button"
-            className={styles.unlockChip}
-            onClick={() => {
-              void onLock();
-            }}
-          >
-            <Icon name="unlock" />
-            <span>上锁</span>
-          </button>
+          <Magnetic strength={4}>
+            <button
+              type="button"
+              className={styles.unlockChip}
+              onClick={() => {
+                void onLock();
+              }}
+            >
+              <Icon name="unlock" />
+              <span>上锁</span>
+            </button>
+          </Magnetic>
         ) : lockedCount > 0 ? (
-          <button
-            type="button"
-            className={cls(styles.unlockChip, unlockOpen && styles.unlockChipActive)}
-            aria-expanded={unlockOpen}
-            onClick={() => {
-              if (unlockOpen) setUnlockOpen(false);
-              else openUnlockPrompt();
-            }}
-          >
-            <Icon name="lock" />
-            <span>密码</span>
-          </button>
+          <Magnetic strength={4}>
+            <button
+              type="button"
+              className={cls(styles.unlockChip, unlockOpen && styles.unlockChipActive)}
+              aria-expanded={unlockOpen}
+              onClick={() => {
+                if (unlockOpen) setUnlockOpen(false);
+                else openUnlockPrompt();
+              }}
+            >
+              <Icon name="lock" />
+              <span>密码</span>
+            </button>
+          </Magnetic>
         ) : null}
       </div>
     </div>
@@ -450,7 +455,9 @@ export function DiaryDirectory({
 
       <hr className={shell.sideDivider} />
 
-      <p className={shell.sideMuted}>共记录了 {entries.length} 篇日记</p>
+      <p className={shell.sideMuted}>
+        共记录了 <SlidingCount value={entries.length} /> 篇日记
+      </p>
 
       <hr className={shell.sideDivider} />
 
@@ -539,28 +546,34 @@ export function DiaryDirectory({
             )}
           </form>
         )}
-        {visibleEntries.length === 0 ? (
-          <p className={styles.empty}>还没有留下日记。</p>
-        ) : (
-          visibleEntries.map((entry, idx) =>
-            entry.mode === "locked" ? (
-              <LockedEntryCard
-                key={`locked-${entry.date}-${idx}`}
-                date={entry.date}
-                onRequestUnlock={openUnlockPrompt}
-              />
-            ) : (
-              <PublicEntryCard
-                key={entry.id}
-                entry={entry}
-                directoryActive={active}
-                bloomDelay={
-                  justUnlocked && entry.wasLocked ? Math.min(idx * 45, 450) : undefined
-                }
-              />
-            ),
-          )
-        )}
+        <div
+          key={`${selectedYear}-${selectedDate}-${safePage}`}
+          className={cls(
+            styles.feed,
+            pageDir === "next" && "page-slide-next",
+            pageDir === "prev" && "page-slide-prev",
+          )}
+        >
+          {visibleEntries.length === 0 ? (
+            <p className={styles.empty}>还没有留下日记。</p>
+          ) : (
+            visibleEntries.map((entry, idx) =>
+              entry.mode === "locked" ? (
+                <LockedEntryCard
+                  key={`locked-${entry.date}-${idx}`}
+                  date={entry.date}
+                  onRequestUnlock={openUnlockPrompt}
+                />
+              ) : (
+                <PublicEntryCard
+                  key={entry.id}
+                  entry={entry}
+                  directoryActive={active}
+                />
+              ),
+            )
+          )}
+        </div>
         {isMobile && totalPages > 1 && (
           <nav className="fragment-pager" aria-label="日记分页">
             <button

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode, RefObject } from "react";
 import type { SiteSettings } from "@/lib/types";
+import { Magnetic } from "./Magnetic";
 import { MorphAvatar, MorphName } from "./MorphAvatar";
 import styles from "./SplitPageShell.module.css";
 
@@ -58,12 +59,18 @@ export function SplitPageShell({
         <div className={styles.main}>
           <div className={styles.mainFixed}>
             <div className={styles.topBar}>
-              {backLink ?? (
-                <Link className={styles.backHome} href="/" prefetch={true}>
-                  ← 返回主页 / Home
-                </Link>
-              )}
-              {topRight ? <div className={styles.topRight}>{topRight}</div> : null}
+              <Magnetic strength={4}>
+                {backLink ?? (
+                  <Link className={styles.backHome} href="/" prefetch={true}>
+                    ← 返回主页 / Home
+                  </Link>
+                )}
+              </Magnetic>
+              {topRight ? (
+                <div className={styles.topRight}>
+                  <Magnetic strength={4}>{topRight}</Magnetic>
+                </div>
+              ) : null}
             </div>
 
             <header className={styles.header}>

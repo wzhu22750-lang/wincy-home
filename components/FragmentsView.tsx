@@ -4,7 +4,10 @@ import { Fragment, useMemo, useRef, useState } from "react";
 import type { FragmentItem, SiteSettings } from "@/lib/types";
 import { DiaryCalendar } from "./DiaryCalendar";
 import styles from "./DiaryDirectory.module.css";
+import { GlidingTabNav } from "./GlidingTabNav";
+import { Magnetic } from "./Magnetic";
 import { QuickNoteForm } from "./QuickNoteForm";
+import { SlidingCount } from "./SlidingCount";
 import { SplitPageShell } from "./SplitPageShell";
 import shell from "./SplitPageShell.module.css";
 
@@ -87,6 +90,7 @@ export function FragmentsView({
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [page, setPage] = useState(1);
+  const [pageDir, setPageDir] = useState<"next" | "prev" | null>(null);
 
   const filtered = useMemo(() => {
     if (selectedDate) {
@@ -140,13 +144,18 @@ export function FragmentsView({
 
   function handlePageChange(nextPage: number) {
     if (nextPage < 1 || nextPage > totalPages || nextPage === safePage) return;
+    setPageDir(nextPage > safePage ? "next" : "prev");
     setPage(nextPage);
     scrollFeedToTop();
   }
 
   const fixedTop = (
     <div className={shell.filterRow}>
-      <nav className={shell.yearTabs} aria-label="按年份筛选">
+      <GlidingTabNav
+        activeKey={selectedDate ? "" : selectedYear}
+        className={shell.yearTabs}
+        ariaLabel="按年份筛选"
+      >
         {years.map((year) => {
           const active = !selectedDate && selectedYear === year;
           return (
@@ -179,7 +188,7 @@ export function FragmentsView({
         >
           全部
         </button>
-      </nav>
+      </GlidingTabNav>
 
       {selectedDate && (
         <div className={styles.filterRight}>
@@ -242,7 +251,9 @@ export function FragmentsView({
 
       <hr className={shell.sideDivider} />
 
-      <p className={shell.sideMuted}>共记录了 {fragments.length} 条碎碎念</p>
+      <p className={shell.sideMuted}>
+        共记录了 <SlidingCount value={fragments.length} /> 条碎碎念
+      </p>
 
       <hr className={shell.sideDivider} />
 
@@ -275,7 +286,16 @@ export function FragmentsView({
       }
       sidebarBottom={sidebarBottom}
     >
-      <ul className="fragment-list">
+      <ul
+        key={`${selectedYear}-${selectedDate}-${safePage}`}
+        className={
+          pageDir === "next"
+            ? "fragment-list page-slide-next"
+            : pageDir === "prev"
+              ? "fragment-list page-slide-prev"
+              : "fragment-list"
+        }
+      >
         {paged.length === 0 ? (
           <li className="admin-empty">暂时还没有记下碎碎念。</li>
         ) : (
@@ -305,15 +325,17 @@ export function FragmentsView({
 
       {totalPages > 1 && (
         <nav className="fragment-pager" aria-label="碎碎念分页">
-          <button
-            type="button"
-            className="pager-btn"
-            disabled={safePage <= 1}
-            onClick={() => handlePageChange(safePage - 1)}
-            aria-label="上一页"
-          >
-            ←
-          </button>
+          <Magnetic strength={4}>
+            <button
+              type="button"
+              className="pager-btn"
+              disabled={safePage <= 1}
+              onClick={() => handlePageChange(safePage - 1)}
+              aria-label="上一页"
+            >
+              ←
+            </button>
+          </Magnetic>
           <div className="pager-numbers">
             {pageItems.map((item, idx) =>
               item === "ellipsis" ? (
@@ -333,15 +355,17 @@ export function FragmentsView({
               ),
             )}
           </div>
-          <button
-            type="button"
-            className="pager-btn"
-            disabled={safePage >= totalPages}
-            onClick={() => handlePageChange(safePage + 1)}
-            aria-label="下一页"
-          >
-            →
-          </button>
+          <Magnetic strength={4}>
+            <button
+              type="button"
+              className="pager-btn"
+              disabled={safePage >= totalPages}
+              onClick={() => handlePageChange(safePage + 1)}
+              aria-label="下一页"
+            >
+              →
+            </button>
+          </Magnetic>
         </nav>
       )}
     </SplitPageShell>

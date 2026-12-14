@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import { Magnetic } from "./Magnetic";
 import styles from "./DiaryDirectory.module.css";
 
 const icons = {
@@ -118,22 +119,26 @@ export function DiaryCalendar<T extends CalendarEntry>({
           </span>
         </div>
         <div className={styles.monthNav}>
-          <button
-            type="button"
-            className={styles.monthBtn}
-            aria-label="上个月"
-            onClick={() => onChangeMonth(shiftMonth(month, -1))}
-          >
-            <Icon name="left" />
-          </button>
-          <button
-            type="button"
-            className={styles.monthBtn}
-            aria-label="下个月"
-            onClick={() => onChangeMonth(shiftMonth(month, 1))}
-          >
-            <Icon name="right" />
-          </button>
+          <Magnetic strength={4}>
+            <button
+              type="button"
+              className={styles.monthBtn}
+              aria-label="上个月"
+              onClick={() => onChangeMonth(shiftMonth(month, -1))}
+            >
+              <Icon name="left" />
+            </button>
+          </Magnetic>
+          <Magnetic strength={4}>
+            <button
+              type="button"
+              className={styles.monthBtn}
+              aria-label="下个月"
+              onClick={() => onChangeMonth(shiftMonth(month, 1))}
+            >
+              <Icon name="right" />
+            </button>
+          </Magnetic>
         </div>
       </div>
 

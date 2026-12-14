@@ -11,6 +11,7 @@ import {
   primeReceiptItem,
 } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
+import { Magnetic } from "./Magnetic";
 
 const MESSAGE_LIMIT = 240;
 
@@ -19,6 +20,7 @@ export function QuickNoteForm() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [justSentToken, setJustSentToken] = useState<string | null>(null);
+  const [sentPulse, setSentPulse] = useState(false);
   const [copiedJustSent, setCopiedJustSent] = useState(false);
   const initialCached = getMemoryCachedReceipts();
   const [totalCount, setTotalCount] = useState(() => initialCached?.length ?? 0);
@@ -118,6 +120,8 @@ export function QuickNoteForm() {
 
       primeReceiptItem(json.item);
       setContent("");
+      setSentPulse(true);
+      window.setTimeout(() => setSentPulse(false), 520);
       setJustSentToken(json.item.receiptToken);
       setFeedback("已收到，谢谢你的字。");
     } catch {
@@ -129,7 +133,11 @@ export function QuickNoteForm() {
 
   return (
     <div className="quick-note">
-      <form className="note-form" onSubmit={handleSubmit} autoComplete="off">
+      <form
+        className={sentPulse ? "note-form note-form-sent" : "note-form"}
+        onSubmit={handleSubmit}
+        autoComplete="off"
+      >
         <input
           className="note-input"
           type="text"
@@ -145,9 +153,11 @@ export function QuickNoteForm() {
           placeholder="留一句不需要署名的字……"
           aria-label="留一句不需要署名的字"
         />
-        <button className="note-submit" type="submit" disabled={submitting}>
-          寄出
-        </button>
+        <Magnetic strength={4}>
+          <button className="note-submit" type="submit" disabled={submitting}>
+            寄出
+          </button>
+        </Magnetic>
       </form>
       <div className="note-feedback" role="status" aria-live="polite">
         {feedback ? (

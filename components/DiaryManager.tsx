@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import adminStyles from "@/app/admin/AdminLayout.module.css";
-import type { DiaryEntry, DiarySummary } from "@/lib/diary-types";
+import type { DiaryEntry, DiaryStatsMap, DiarySummary } from "@/lib/diary-types";
 import { DiaryArticle } from "./DiaryArticle";
 import { HandwritingPad } from "./HandwritingPad";
 import { Magnetic } from "./Magnetic";
@@ -15,6 +15,7 @@ type Library = {
   draft: DiaryEntry | null;
   draftVersion: string | null;
   featuredId?: string | null;
+  stats?: DiaryStatsMap;
 };
 const modes = {
   locked: "私密 · 留锁页",
@@ -92,6 +93,7 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
   const [feedback, setFeedback] = useState("");
   const [yearFilter, setYearFilter] = useState<string>("all");
   const [modeFilter, setModeFilter] = useState<"all" | "public" | "locked" | "private">("all");
+  const [sortBy, setSortBy] = useState<"date" | "views">("date");
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -135,14 +137,42 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
     };
   }, [library]);
 
+  const analytics = useMemo(() => {
+    const statsMap = library?.stats ?? {};
+    let views = 0;
+    let completes = 0;
+    for (const row of library?.entries ?? []) {
+      const s = statsMap[row.id];
+      if (s) {
+        views += s.views;
+        completes += s.completes;
+      }
+    }
+    const rate = views > 0 ? Math.min(100, Math.round((completes / views) * 100)) : 0;
+    return { views, completes, rate };
+  }, [library]);
+
   const filteredEntries = useMemo(() => {
     const rows = library?.entries ?? [];
-    return rows.filter((row) => {
+    const statsMap = library?.stats ?? {};
+    const list = rows.filter((row) => {
       if (yearFilter !== "all" && !row.date.startsWith(yearFilter)) return false;
       if (modeFilter !== "all" && row.mode !== modeFilter) return false;
       return true;
     });
-  }, [library, yearFilter, modeFilter]);
+    if (sortBy === "views") {
+      return [...list].sort((a, b) => {
+        const av = statsMap[a.id]?.views ?? 0;
+        const bv = statsMap[b.id]?.views ?? 0;
+        if (bv !== av) return bv - av;
+        const ac = statsMap[a.id]?.completes ?? 0;
+        const bc = statsMap[b.id]?.completes ?? 0;
+        if (bc !== ac) return bc - ac;
+        return (b.date + b.time).localeCompare(a.date + a.time);
+      });
+    }
+    return list;
+  }, [library, yearFilter, modeFilter, sortBy]);
 
   if (editing && library) {
     return (
@@ -159,7 +189,13 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
             ].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
           }
           if (deleted) entries = entries.filter((row) => row.id !== deleted);
-          setLibrary({ entries, draft, draftVersion, featuredId: library.featuredId });
+          setLibrary({
+            entries,
+            draft,
+            draftVersion,
+            featuredId: library.featuredId,
+            stats: library.stats,
+          });
           setEditing(null);
           setFeedback(warning || (saved ? "已保存 · " + modes[saved.mode] : ""));
           if (startNew) window.history.replaceState(null, "", "/admin/diary");
@@ -378,6 +414,10 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
             )}
             {filteredEntries.map((row) => {
               const meta = [row.place?.trim(), row.weather?.trim()].filter(Boolean).join(" · ");
+              const stat = library?.stats?.[row.id];
+              const views = stat?.views ?? 0;
+              const completes = stat?.completes ?? 0;
+              const rate = views > 0 ? Math.min(100, Math.round((completes / views) * 100)) : 0;
               const isBusy = togglingId === row.id;
               return (
                 <div className={styles.item} key={row.id}>
@@ -390,7 +430,14 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
                     <time dateTime={row.date}>{row.date.replaceAll("-", ".")}</time>
                     <span className={styles.itemMain}>
                       <span className={styles.itemTitle}>{row.title || "无题"}</span>
-                      {meta && <span className={styles.itemMeta}>{meta}</span>}
+                      <span className={styles.itemSubRow}>
+                        {meta && <span className={styles.itemMeta}>{meta}</span>}
+                        <span className={views > 0 ? styles.itemStat : styles.itemStatZero}>
+                          {views > 0
+                            ? `点击 ${views} · 看完 ${completes} (${rate}%)`
+                            : "点击 0 · 看完 0"}
+                        </span>
+                      </span>
                     </span>
                   </button>
                   <div className={styles.quickModes} role="group" aria-label="快捷切换可见性">
@@ -448,6 +495,46 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
           >
             写一篇新日记
           </button>
+
+          <hr className={adminStyles.sideDivider} />
+
+          <section className={adminStyles.sideBlock} aria-labelledby="diary-analytics-heading">
+            <h2 id="diary-analytics-heading" className={adminStyles.sideLabel}>
+              阅读统计 / Analytics
+            </h2>
+            <div className={adminStyles.sideStats}>
+              <p>
+                总点击 {analytics.views} · 看完 {analytics.completes}
+                {analytics.views > 0 ? ` (${analytics.rate}%)` : ""}
+              </p>
+              <p className={styles.analyticsHint}>已自动排除站长本人浏览</p>
+            </div>
+            <div className={styles.sortRow}>
+              <button
+                type="button"
+                className={sortBy === "date" ? styles.filterActive : styles.filterBtn}
+                onClick={() => {
+                  setSortBy("date");
+                  scrollTop();
+                }}
+              >
+                按日期
+              </button>
+              <span className={styles.dot} aria-hidden="true">
+                ·
+              </span>
+              <button
+                type="button"
+                className={sortBy === "views" ? styles.filterActive : styles.filterBtn}
+                onClick={() => {
+                  setSortBy("views");
+                  scrollTop();
+                }}
+              >
+                按点击量
+              </button>
+            </div>
+          </section>
 
           <hr className={adminStyles.sideDivider} />
 

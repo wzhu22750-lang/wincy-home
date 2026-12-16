@@ -1,11 +1,18 @@
 import { unstable_cache } from "next/cache";
 import { getAdminSupabase } from "./admin-auth";
 import { CACHE_TAG_DIARY } from "./cache-tags";
-import type { DiaryEntry, DiaryListing, DiarySummary, PublicDiary } from "./diary-types";
+import type {
+  DiaryEntry,
+  DiaryListing,
+  DiaryStatsMap,
+  DiarySummary,
+  PublicDiary,
+} from "./diary-types";
 import { sanitizeInkData } from "./reply-format";
 
 export const diaryId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export const FEATURED_META_ID = "00000000-0000-4000-8000-000000000001";
+export const STATS_META_ID = "00000000-0000-4000-8000-000000000002";
 export const entryFields = "id,date,time,title,body,place,weather,image,ink,mode,revision";
 
 export function parseEntry(input: unknown): DiaryEntry | null {
@@ -50,7 +57,11 @@ async function pages<T>(fields: string, mode?: "public" | "locked" | "visible", 
   const rows: T[] = [];
   const size = 200;
   for (let offset = 0; ; offset += size) {
-    let query = db.from("diary_entries").select(fields).neq("id", FEATURED_META_ID);
+    let query = db
+      .from("diary_entries")
+      .select(fields)
+      .neq("id", FEATURED_META_ID)
+      .neq("id", STATS_META_ID);
     if (mode === "visible") query = query.in("mode", ["public", "locked"]);
     else if (mode) query = query.eq("mode", mode);
     if (mediaOnly) query = query.or("image.not.is.null,ink.not.is.null");
@@ -176,4 +187,93 @@ export async function getFeaturedDiary(): Promise<PublicDiary | null> {
     if (hit) return hit;
   }
   return publics[0];
+}
+
+function parseStatsMap(raw?: string | null): DiaryStatsMap {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: DiaryStatsMap = {};
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!diaryId.test(key) || !val || typeof val !== "object") continue;
+      const v = Number((val as { views?: unknown }).views) || 0;
+      const c = Number((val as { completes?: unknown }).completes) || 0;
+      out[key] = {
+        views: Math.max(0, Math.floor(v)),
+        completes: Math.max(0, Math.floor(c)),
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function getDiaryStats(): Promise<DiaryStatsMap> {
+  const db = getAdminSupabase();
+  if (!db) return {};
+  const { data, error } = await db
+    .from("diary_entries")
+    .select("body")
+    .eq("id", STATS_META_ID)
+    .maybeSingle();
+  if (error || !data?.body) return {};
+  return parseStatsMap(data.body);
+}
+
+export async function recordDiaryStat(
+  targetId: string,
+  type: "view" | "complete",
+): Promise<void> {
+  const db = getAdminSupabase();
+  if (!db) return;
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await db
+      .from("diary_entries")
+      .select("body,revision")
+      .eq("id", STATS_META_ID)
+      .maybeSingle();
+    if (error) return;
+
+    const map = parseStatsMap(data?.body);
+    const cur = map[targetId] ?? { views: 0, completes: 0 };
+    if (type === "view") {
+      cur.views += 1;
+    } else {
+      cur.completes += 1;
+      if (cur.views < cur.completes) cur.views = cur.completes;
+    }
+    map[targetId] = cur;
+    const serialized = JSON.stringify(map);
+    if (serialized.length > 49500) return;
+
+    if (!data) {
+      const { error: insErr } = await db.from("diary_entries").insert({
+        id: STATS_META_ID,
+        date: "1000-01-01",
+        time: "00:00",
+        mode: "private",
+        title: "__diary_stats__",
+        body: serialized,
+        place: "",
+        weather: "",
+        image: null,
+        ink: null,
+        revision: 1,
+      });
+      if (!insErr) return;
+      continue;
+    }
+
+    const { data: updated, error: updErr } = await db
+      .from("diary_entries")
+      .update({ body: serialized, revision: data.revision + 1 })
+      .eq("id", STATS_META_ID)
+      .eq("revision", data.revision)
+      .select("id")
+      .maybeSingle();
+    if (!updErr && updated) return;
+  }
 }

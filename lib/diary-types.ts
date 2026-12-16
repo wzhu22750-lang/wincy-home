@@ -26,3 +26,10 @@ export type PublicDiary = Omit<DiaryEntry, "image" | "ink" | "mode"> & {
 };
 
 export type DiaryListing = { date: string; mode: "locked" } | PublicDiary;
+
+export interface DiaryStat {
+  views: number;
+  completes: number;
+}
+
+export type DiaryStatsMap = Record<string, DiaryStat>;

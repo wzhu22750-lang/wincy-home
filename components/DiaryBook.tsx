@@ -25,6 +25,7 @@ function Reader({
   entry,
   entries,
   today,
+  admin,
   settings,
   previous,
   next,
@@ -34,6 +35,7 @@ function Reader({
   entry: PublicDiary;
   entries: DiaryListing[];
   today: string;
+  admin: boolean;
   settings: SiteSettings;
   previous?: string;
   next?: string;
@@ -47,6 +49,81 @@ function Reader({
   const [calendarMonth, setCalendarMonth] = useState(entry.date.slice(0, 7));
   const scrollRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const endSentinelRef = useRef<HTMLDivElement>(null);
+
+  // Track visitor view & completion (admin views are skipped client-side & ignored server-side)
+  useEffect(() => {
+    if (admin) return;
+    const viewKey = `wincy_diary_view:${entry.id}`;
+    const doneKey = `wincy_diary_done:${entry.id}`;
+
+    const sendStat = (type: "view" | "complete") => {
+      fetch("/api/diary/stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: entry.id, type }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+
+    try {
+      if (!sessionStorage.getItem(viewKey)) {
+        sessionStorage.setItem(viewKey, "1");
+        sendStat("view");
+      }
+    } catch {
+      sendStat("view");
+    }
+
+    let alreadyDone = false;
+    try {
+      alreadyDone = Boolean(sessionStorage.getItem(doneKey));
+    } catch {
+      alreadyDone = false;
+    }
+    if (alreadyDone) return;
+
+    let stayed = false;
+    let reachedBottom = false;
+    let reported = false;
+
+    const tryComplete = () => {
+      if (reported || !stayed || !reachedBottom) return;
+      reported = true;
+      try {
+        sessionStorage.setItem(doneKey, "1");
+      } catch {
+        // ignore storage errors
+      }
+      sendStat("complete");
+    };
+
+    const timer = window.setTimeout(() => {
+      stayed = true;
+      tryComplete();
+    }, 3000);
+
+    const sentinel = endSentinelRef.current;
+    let io: IntersectionObserver | null = null;
+    if (sentinel) {
+      io = new IntersectionObserver(
+        (items) => {
+          if (items.some((item) => item.isIntersecting)) {
+            reachedBottom = true;
+            tryComplete();
+            io?.disconnect();
+          }
+        },
+        { threshold: 0.1 },
+      );
+      io.observe(sentinel);
+    }
+
+    return () => {
+      window.clearTimeout(timer);
+      io?.disconnect();
+    };
+  }, [entry.id, admin]);
 
   useEffect(() => {
     setCalendarMonth(entry.date.slice(0, 7));
@@ -244,6 +321,7 @@ function Reader({
               </div>
             )}
           </DiaryArticle>
+          <div ref={endSentinelRef} style={{ height: 1 }} aria-hidden="true" />
 
           <div className={styles.bottom}>
             <details className={styles.letter}>
@@ -429,6 +507,7 @@ export function DiaryBook({
           entry={entry}
           entries={entries}
           today={today}
+          admin={admin}
           settings={settings}
           previous={published[pos + 1]?.id}
           next={published[pos - 1]?.id}

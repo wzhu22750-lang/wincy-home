@@ -6,6 +6,7 @@ import { CACHE_TAG_DIARY } from "@/lib/cache-tags";
 import {
   diaryId,
   entryFields,
+  getDiaryStats,
   getFeaturedDiaryId,
   parseEntry,
   setFeaturedDiaryId,
@@ -42,10 +43,11 @@ async function handle(req: NextRequest) {
         if (error) return unavailable();
         return data ? respond({ entry: data }) : fail("日记不存在", 404);
       }
-      const [entries, draft, featuredId] = await Promise.all([
+      const [entries, draft, featuredId, stats] = await Promise.all([
         summaries(),
         db.from("diary_autosave").select("entry,version").eq("id", 1).maybeSingle(),
         getFeaturedDiaryId().catch(() => null),
+        getDiaryStats().catch(() => ({})),
       ]);
       if (draft.error) return unavailable();
       return respond({
@@ -53,6 +55,7 @@ async function handle(req: NextRequest) {
         draft: draft.data?.entry ?? null,
         draftVersion: draft.data?.version ?? null,
         featuredId,
+        stats,
       });
     }
 

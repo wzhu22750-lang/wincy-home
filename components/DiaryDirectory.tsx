@@ -10,6 +10,7 @@ import { DiaryCalendar } from "./DiaryCalendar";
 import { DiaryLink } from "./DiaryLink";
 import { GlidingTabNav } from "./GlidingTabNav";
 import { Magnetic } from "./Magnetic";
+import { Pager } from "./Pager";
 import { QuickNoteForm } from "./QuickNoteForm";
 import { SlidingCount } from "./SlidingCount";
 import { SplitPageShell } from "./SplitPageShell";
@@ -43,20 +44,6 @@ const cls = (...names: (string | false | undefined)[]) =>
   names.filter(Boolean).join(" ");
 
 const MOBILE_PAGE_SIZE = 10;
-
-function getPageItems(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const items: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) items.push("ellipsis");
-  for (let p = start; p <= end; p++) items.push(p);
-  if (end < total - 1) items.push("ellipsis");
-  items.push(total);
-  return items;
-}
 
 function getPreviewParagraphs(body: string): string[] {
   const raw = body
@@ -291,10 +278,6 @@ export function DiaryDirectory({
       safePage * MOBILE_PAGE_SIZE,
     );
   }, [filteredEntries, isMobile, safePage]);
-  const pageItems = useMemo(
-    () => getPageItems(safePage, totalPages),
-    [safePage, totalPages],
-  );
 
   function scrollFeedToTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -582,46 +565,16 @@ export function DiaryDirectory({
             )
           )}
         </div>
-        {isMobile && totalPages > 1 && (
-          <nav className="fragment-pager" aria-label="日记分页">
-            <button
-              type="button"
-              className="pager-btn"
-              disabled={safePage <= 1}
-              onClick={() => handlePageChange(safePage - 1)}
-              aria-label="上一页"
-            >
-              ←
-            </button>
-            <div className="pager-numbers">
-              {pageItems.map((item, idx) =>
-                item === "ellipsis" ? (
-                  <span key={`e-${idx}`} className="pager-ellipsis" aria-hidden="true">
-                    …
-                  </span>
-                ) : (
-                  <button
-                    key={item}
-                    type="button"
-                    className={item === safePage ? "pager-num is-active" : "pager-num"}
-                    aria-current={item === safePage ? "page" : undefined}
-                    onClick={() => handlePageChange(item)}
-                  >
-                    {item}
-                  </button>
-                ),
-              )}
-            </div>
-            <button
-              type="button"
-              className="pager-btn"
-              disabled={safePage >= totalPages}
-              onClick={() => handlePageChange(safePage + 1)}
-              aria-label="下一页"
-            >
-              →
-            </button>
-          </nav>
+        {isMobile && (
+          <Pager
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filteredEntries.length}
+            unitLabel="篇日记"
+            ariaLabel="日记分页"
+            onPageChange={handlePageChange}
+            mobileOnly={true}
+          />
         )}
       </section>
     </SplitPageShell>

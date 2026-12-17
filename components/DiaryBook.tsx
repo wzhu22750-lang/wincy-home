@@ -351,6 +351,12 @@ function Reader({
             ← 返回日记本 / Diary
           </DiaryLink>
         }
+        mobileBackLink={
+          <DiaryLink className={shell.mobileHomeLink} href={back}>
+            <span aria-hidden="true">←</span>
+            <span>日记本</span>
+          </DiaryLink>
+        }
         topRight={
           random ? (
             <span

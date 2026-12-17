@@ -14,6 +14,7 @@ interface SplitPageShellProps {
   subtitlePrefix: string;
   settings: SiteSettings;
   backLink?: ReactNode;
+  mobileBackLink?: ReactNode;
   topRight?: ReactNode;
   fixedTop?: ReactNode;
   mobileTopExtra?: ReactNode;
@@ -31,6 +32,7 @@ export function SplitPageShell({
   subtitlePrefix,
   settings,
   backLink,
+  mobileBackLink,
   topRight,
   fixedTop,
   mobileTopExtra,
@@ -87,16 +89,20 @@ export function SplitPageShell({
             <div className={styles.mobileHeader}>
               <div className={styles.mobileHeaderRow}>
                 <div className={styles.mobileBack}>
-                  {backLink ?? (
+                  {mobileBackLink ?? backLink ?? (
                     <Link className={styles.mobileHomeLink} href="/" prefetch={true}>
                       <span aria-hidden="true">←</span>
                       <span>主页</span>
                     </Link>
                   )}
                 </div>
-                <span className={styles.mobilePageTitle}>
-                  {navItems.find((i) => i.key === activeNav)?.label}
-                </span>
+                {topRight ? (
+                  <div className={styles.mobileTopRight}>{topRight}</div>
+                ) : (
+                  <span className={styles.mobilePageTitle}>
+                    {navItems.find((i) => i.key === activeNav)?.label}
+                  </span>
+                )}
               </div>
               <div className={styles.mobileIdentity}>
                 <MorphAvatar className={styles.mobileAvatar} alt={settings.name} />
@@ -190,6 +196,44 @@ export function SplitPageShell({
               </li>
             </ul>
           </section>
+
+          {/* Mobile-only bottom cross-section nav + back to top */}
+          <nav className={styles.mobileFooterNav} aria-label="栏目切换">
+            <div className={styles.mobileFooterLinks}>
+              <Link className={styles.mobileFooterLink} href="/" prefetch={true}>
+                主页
+              </Link>
+              {navItems.map((item) => {
+                const isCurrent = item.key === activeNav;
+                return isCurrent ? (
+                  <span
+                    key={item.key}
+                    className={`${styles.mobileFooterLink} ${styles.mobileFooterLinkCurrent}`}
+                    aria-current="page"
+                  >
+                    {item.shortLabel}
+                  </span>
+                ) : (
+                  <Link
+                    key={item.key}
+                    className={styles.mobileFooterLink}
+                    href={item.href}
+                    prefetch={true}
+                  >
+                    {item.shortLabel}
+                  </Link>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className={styles.mobileBackTop}
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              aria-label="回到顶部"
+            >
+              ↑ 顶部
+            </button>
+          </nav>
 
           {sidebarBottom}
         </aside>

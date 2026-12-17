@@ -283,6 +283,17 @@
   transition: border-color 0.16s ease;
 }
 
+@media (max-width: 720px) {
+  .unlockInput {
+    height: 42px;
+    font-size: 16px;
+  }
+
+  .unlockSubmit {
+    height: 42px;
+  }
+}
+
 .unlockInput:focus {
   border-color: #111111;
 }

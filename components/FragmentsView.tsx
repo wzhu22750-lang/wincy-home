@@ -5,7 +5,7 @@ import type { FragmentItem, SiteSettings } from "@/lib/types";
 import { DiaryCalendar } from "./DiaryCalendar";
 import styles from "./DiaryDirectory.module.css";
 import { GlidingTabNav } from "./GlidingTabNav";
-import { Magnetic } from "./Magnetic";
+import { Pager } from "./Pager";
 import { QuickNoteForm } from "./QuickNoteForm";
 import { SlidingCount } from "./SlidingCount";
 import { SplitPageShell } from "./SplitPageShell";
@@ -45,20 +45,6 @@ function extractYear(item: FragmentItem): string {
 }
 
 const PAGE_SIZE = 10;
-
-function getPageItems(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const items: Array<number | "ellipsis"> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) items.push("ellipsis");
-  for (let p = start; p <= end; p++) items.push(p);
-  if (end < total - 1) items.push("ellipsis");
-  items.push(total);
-  return items;
-}
 
 export function FragmentsView({
   fragments,
@@ -106,7 +92,6 @@ export function FragmentsView({
     () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filtered, safePage],
   );
-  const pageItems = useMemo(() => getPageItems(safePage, totalPages), [safePage, totalPages]);
 
   function scrollFeedToTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -323,51 +308,14 @@ export function FragmentsView({
         )}
       </ul>
 
-      {totalPages > 1 && (
-        <nav className="fragment-pager" aria-label="碎碎念分页">
-          <Magnetic strength={4}>
-            <button
-              type="button"
-              className="pager-btn"
-              disabled={safePage <= 1}
-              onClick={() => handlePageChange(safePage - 1)}
-              aria-label="上一页"
-            >
-              ←
-            </button>
-          </Magnetic>
-          <div className="pager-numbers">
-            {pageItems.map((item, idx) =>
-              item === "ellipsis" ? (
-                <span key={`e-${idx}`} className="pager-ellipsis" aria-hidden="true">
-                  …
-                </span>
-              ) : (
-                <button
-                  key={item}
-                  type="button"
-                  className={item === safePage ? "pager-num is-active" : "pager-num"}
-                  aria-current={item === safePage ? "page" : undefined}
-                  onClick={() => handlePageChange(item)}
-                >
-                  {item}
-                </button>
-              ),
-            )}
-          </div>
-          <Magnetic strength={4}>
-            <button
-              type="button"
-              className="pager-btn"
-              disabled={safePage >= totalPages}
-              onClick={() => handlePageChange(safePage + 1)}
-              aria-label="下一页"
-            >
-              →
-            </button>
-          </Magnetic>
-        </nav>
-      )}
+      <Pager
+        page={safePage}
+        totalPages={totalPages}
+        totalItems={filtered.length}
+        unitLabel="条碎碎念"
+        ariaLabel="碎碎念分页"
+        onPageChange={handlePageChange}
+      />
     </SplitPageShell>
   );
 }

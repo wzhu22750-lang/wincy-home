@@ -140,6 +140,18 @@
     font-size: 15px;
     line-height: 1.9;
   }
+
+  .pager {
+    padding-top: 16px;
+    font-size: 14px;
+  }
+
+  .pager a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+  }
 }
 
 .readProgress {

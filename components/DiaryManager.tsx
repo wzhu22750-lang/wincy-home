@@ -95,6 +95,7 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
   const [modeFilter, setModeFilter] = useState<"all" | "public" | "locked" | "private">("all");
   const [sortBy, setSortBy] = useState<"date" | "views">("date");
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -284,6 +285,36 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
 
   function scrollTop() {
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleExportCsv() {
+    if (exportingCsv) return;
+    setExportingCsv(true);
+    setFeedback("");
+    try {
+      const res = await fetch("/api/admin/analytics/export", { cache: "no-store" });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(json?.error || "导出失败，请稍后重试。");
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") || "";
+      const match = cd.match(/filename="([^"]+)"/);
+      const filename = match?.[1] || "wincy-analytics.csv";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setFeedback(`已导出阅读明细：${filename}`);
+    } catch (error) {
+      setFeedback(message(error));
+    } finally {
+      setExportingCsv(false);
+    }
   }
 
   return (
@@ -534,6 +565,14 @@ export function DiaryManager({ startNew }: { startNew: boolean }) {
                 按点击量
               </button>
             </div>
+            <button
+              type="button"
+              className={styles.exportBtn}
+              disabled={exportingCsv}
+              onClick={() => void handleExportCsv()}
+            >
+              {exportingCsv ? "正在导出 CSV…" : "导出明细 CSV ↓"}
+            </button>
           </section>
 
           <hr className={adminStyles.sideDivider} />

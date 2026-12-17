@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { setEntrySource, trackEvent } from "@/lib/analytics-client";
 import { captureDiaryTitleRect, consumeArticleExitRect } from "@/lib/diary-morph";
 import type { DiaryListing, PublicDiary } from "@/lib/diary-types";
 import type { SiteSettings } from "@/lib/types";
@@ -118,7 +119,12 @@ function PublicEntryCard({
 
   return (
     <article className={styles.entry}>
-      <div onPointerDown={() => captureDiaryTitleRect(entry.id, titleRef.current)}>
+      <div
+        onPointerDown={() => {
+          setEntrySource("directory");
+          captureDiaryTitleRect(entry.id, titleRef.current);
+        }}
+      >
         <DiaryLink className={styles.entryLink} href={`/diary/${entry.id}`}>
           <div className={styles.entryMeta}>{meta}</div>
           <h2 ref={titleRef} className={styles.entryTitle}>
@@ -214,9 +220,11 @@ export function DiaryDirectory({
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
+        trackEvent({ eventType: "unlock_fail", path: "/diary" });
         setUnlockError(data.error || "密码不正确。");
         return;
       }
+      trackEvent({ eventType: "unlock_ok", path: "/diary" });
       setPassword("");
       setUnlockOpen(false);
       await onUnlocked();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { trackEvent } from "@/lib/analytics-client";
 import { buildReceiptUrl, notifyLetterSent, primeReceiptItem } from "@/lib/receipt-client";
 import type { VisitorReceiptItem } from "@/lib/types";
 
@@ -74,6 +75,7 @@ export function AskForm({ diaryId }: { diaryId?: string }) {
 
       primeReceiptItem(json.item);
       notifyLetterSent();
+      trackEvent({ eventType: "letter_submit", diaryId });
       setContent("");
       setJustSentToken(json.item.receiptToken);
       setFeedback(diaryId ? "已寄出，可在匿名提问箱的「私密回信」查看回复。" : "已寄出，可在左侧「私密回信」查看回信。");

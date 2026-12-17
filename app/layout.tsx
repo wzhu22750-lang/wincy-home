@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
 import { EB_Garamond } from "next/font/google";
+import { PageViewTracker } from "@/components/PageViewTracker";
 import "./globals.css";
 
 const ebGaramond = EB_Garamond({
@@ -44,6 +45,7 @@ export default function RootLayout({
         {CUSTOM_HAND_FONT_CSS ? <style>{CUSTOM_HAND_FONT_CSS}</style> : null}
       </head>
       <body>
+        <PageViewTracker />
         <main className="page">{children}</main>
       </body>
     </html>

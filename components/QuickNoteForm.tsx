@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { trackEvent } from "@/lib/analytics-client";
 import {
   RECEIPTS_UPDATED_EVENT,
   buildReceiptUrl,
@@ -119,6 +120,7 @@ export function QuickNoteForm() {
       }
 
       primeReceiptItem(json.item);
+      trackEvent({ eventType: "note_submit" });
       setContent("");
       setSentPulse(true);
       window.setTimeout(() => setSentPulse(false), 520);

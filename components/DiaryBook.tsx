@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { consumeEntrySource, setEntrySource, trackEvent } from "@/lib/analytics-client";
 import { setArticleTurnDirection } from "@/lib/diary-morph";
 import type { DiaryEntry, DiaryListing, PublicDiary } from "@/lib/diary-types";
 import type { SiteSettings } from "@/lib/types";
@@ -51,28 +52,30 @@ function Reader({
   const progressRef = useRef<HTMLDivElement>(null);
   const endSentinelRef = useRef<HTMLDivElement>(null);
 
-  // Track visitor view & completion (admin views are skipped client-side & ignored server-side)
+  // Track visitor view, active foreground reading duration, max scroll depth & completion
   useEffect(() => {
     if (admin) return;
     const viewKey = `wincy_diary_view:${entry.id}`;
     const doneKey = `wincy_diary_done:${entry.id}`;
-
-    const sendStat = (type: "view" | "complete") => {
-      fetch("/api/diary/stats", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: entry.id, type }),
-        keepalive: true,
-      }).catch(() => {});
-    };
+    const entrySrc = consumeEntrySource() || "direct";
 
     try {
       if (!sessionStorage.getItem(viewKey)) {
         sessionStorage.setItem(viewKey, "1");
-        sendStat("view");
+        trackEvent({
+          eventType: "diary_view",
+          path: `/diary/${entry.id}`,
+          diaryId: entry.id,
+          entrySrc,
+        });
       }
     } catch {
-      sendStat("view");
+      trackEvent({
+        eventType: "diary_view",
+        path: `/diary/${entry.id}`,
+        diaryId: entry.id,
+        entrySrc,
+      });
     }
 
     let alreadyDone = false;
@@ -81,27 +84,88 @@ function Reader({
     } catch {
       alreadyDone = false;
     }
-    if (alreadyDone) return;
 
-    let stayed = false;
+    // Track true foreground active duration (excluding background tab time)
+    let activeMs = 0;
+    let visibleSince: number | null = document.hidden ? null : Date.now();
+    let maxScroll = 0;
     let reachedBottom = false;
-    let reported = false;
+    let reportedComplete = alreadyDone;
+    let leftReported = false;
+
+    const getActiveMs = () =>
+      activeMs + (visibleSince !== null ? Date.now() - visibleSince : 0);
+
+    const onVisChange = () => {
+      if (document.hidden) {
+        if (visibleSince !== null) {
+          activeMs += Date.now() - visibleSince;
+          visibleSince = null;
+        }
+      } else {
+        visibleSince = Date.now();
+      }
+    };
+
+    const computeScrollPct = () => {
+      const scroller = scrollRef.current;
+      let ratio = 0;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 8) {
+        ratio = scroller.scrollTop / (scroller.scrollHeight - scroller.clientHeight);
+      } else {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - window.innerHeight;
+        ratio = max > 8 ? window.scrollY / max : 1;
+      }
+      const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+      if (pct > maxScroll) maxScroll = pct;
+      if (maxScroll >= 85) reachedBottom = true;
+    };
 
     const tryComplete = () => {
-      if (reported || !stayed || !reachedBottom) return;
-      reported = true;
+      if (reportedComplete || !reachedBottom || getActiveMs() < 3000) return;
+      reportedComplete = true;
       try {
         sessionStorage.setItem(doneKey, "1");
       } catch {
         // ignore storage errors
       }
-      sendStat("complete");
+      trackEvent({
+        eventType: "diary_complete",
+        path: `/diary/${entry.id}`,
+        diaryId: entry.id,
+        entrySrc,
+        durationMs: getActiveMs(),
+        maxScroll: Math.max(maxScroll, 85),
+      });
     };
 
-    const timer = window.setTimeout(() => {
-      stayed = true;
+    const onScroll = () => {
+      computeScrollPct();
       tryComplete();
-    }, 3000);
+    };
+
+    const reportLeave = () => {
+      if (leftReported) return;
+      leftReported = true;
+      computeScrollPct();
+      const durationMs = getActiveMs();
+      if (durationMs < 300) return;
+      trackEvent({
+        eventType: "diary_leave",
+        path: `/diary/${entry.id}`,
+        diaryId: entry.id,
+        entrySrc,
+        durationMs,
+        maxScroll,
+      });
+    };
+
+    computeScrollPct();
+    const timer = window.setTimeout(() => {
+      computeScrollPct();
+      tryComplete();
+    }, 3100);
 
     const sentinel = endSentinelRef.current;
     let io: IntersectionObserver | null = null;
@@ -110,6 +174,7 @@ function Reader({
         (items) => {
           if (items.some((item) => item.isIntersecting)) {
             reachedBottom = true;
+            maxScroll = Math.max(maxScroll, 95);
             tryComplete();
             io?.disconnect();
           }
@@ -119,9 +184,20 @@ function Reader({
       io.observe(sentinel);
     }
 
+    const scroller = scrollRef.current;
+    document.addEventListener("visibilitychange", onVisChange);
+    scroller?.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", reportLeave);
+
     return () => {
       window.clearTimeout(timer);
       io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisChange);
+      scroller?.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", reportLeave);
+      reportLeave();
     };
   }, [entry.id, admin]);
 
@@ -197,6 +273,7 @@ function Reader({
     const firstPublic = list.find((item): item is PublicDiary => item.mode === "public");
     if (firstPublic) {
       if (firstPublic.id !== entry.id) {
+        setEntrySource("calendar");
         openDiary(`/diary/${firstPublic.id}`);
       }
       return;
@@ -276,7 +353,12 @@ function Reader({
         }
         topRight={
           random ? (
-            <span onPointerDown={() => setArticleTurnDirection("random")}>
+            <span
+              onPointerDown={() => {
+                setEntrySource("random");
+                setArticleTurnDirection("random");
+              }}
+            >
               <DiaryLink href={"/diary/" + random}>随便翻一页</DiaryLink>
             </span>
           ) : undefined
@@ -331,7 +413,12 @@ function Reader({
             <nav className={styles.pager}>
               {previous ? (
                 <Magnetic strength={4}>
-                  <span onPointerDown={() => setArticleTurnDirection("prev")}>
+                  <span
+                    onPointerDown={() => {
+                      setEntrySource("prev");
+                      setArticleTurnDirection("prev");
+                    }}
+                  >
                     <DiaryLink href={"/diary/" + previous}>← 上一篇</DiaryLink>
                   </span>
                 </Magnetic>
@@ -343,7 +430,12 @@ function Reader({
               </Magnetic>
               {next ? (
                 <Magnetic strength={4}>
-                  <span onPointerDown={() => setArticleTurnDirection("next")}>
+                  <span
+                    onPointerDown={() => {
+                      setEntrySource("next");
+                      setArticleTurnDirection("next");
+                    }}
+                  >
                     <DiaryLink href={"/diary/" + next}>下一篇 →</DiaryLink>
                   </span>
                 </Magnetic>
